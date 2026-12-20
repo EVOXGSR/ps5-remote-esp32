@@ -1,0 +1,8 @@
+.pio
+.vscode
+sdkconfig.esp32dev
+sdkconfig.esp32dev.old
+src/wifi_secrets.h
+build
+sdkconfig
+sdkconfig.old

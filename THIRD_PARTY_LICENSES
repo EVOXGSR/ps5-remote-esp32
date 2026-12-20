@@ -1,0 +1,48 @@
+Third-party notices
+===================
+
+This project includes code adapted from the projects below.
+
+1. indieisaconcept/wake-on-pad  (MIT)
+   https://github.com/indieisaconcept/wake-on-pad
+   Used in: src/wake.c (VHCI transport, controller start, HCI Create Connection wake)
+
+   Copyright (c) 2026 indieisaconcept
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+2. FreeTHX/wakepsx-on-bt  (MIT, as declared in the project README)
+   https://github.com/FreeTHX/wakepsx-on-bt
+   Used in: src/wake.c via wake-on-pad (PlayStation wake sequence: BD_ADDR spoof,
+            HCI Create Connection parameters, timing constants)
+
+   Copyright (c) 2026 FreeTHX. Distributed under the MIT License terms above.
+
+3. ESP-IDF example bt_hid_mouse_device  (Unlicense OR CC0-1.0)
+   https://github.com/espressif/esp-idf/tree/master/examples/bluetooth/bluedroid/classic_bt/bt_hid_mouse_device
+   via maxgerhardt/esp32-btc-hid-example
+   https://github.com/maxgerhardt/esp32-btc-hid-example
+   Used in: src/kb.c (Bluetooth Classic HID device setup)
+
+4. HIDTypes.h  (mbed.org, MIT)
+   Used in: src/HIDTypes.h (HID report descriptor macros). License in the file header.
+
+Built firmware
+--------------
+Firmware images link ESP-IDF (Apache-2.0, https://github.com/espressif/esp-idf).

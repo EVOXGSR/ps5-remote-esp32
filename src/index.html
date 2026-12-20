@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PS5 Remote</title>
+<style>
+:root{--bg:#0e1016;--card:#181b24;--line:#292e3b;--muted:#a2abbe;--text:#f4f6fb;--acc:#376aff;--bad:#e5484d;--blue:#8eb1ff;--lamp:#ff9e36;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;letter-spacing:-.12px;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+section{display:none}section.on{display:block}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);opacity:.85;margin-left:6px;white-space:nowrap}
+label.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600}label.chk input{width:auto;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--muted);font-weight:600}
+button.b{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;cursor:pointer}
+button.b.s{background:#2a2f3a}button.b.r{background:var(--bad)}button.b.sm{padding:6px 10px;font-size:13px}
+button.b:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:320px}
+.pad button{padding:16px 0;font-size:18px}
+.pad button.ps,.pad button.ps span{display:block}
+.pad button.ps,#editor #recBox .pad button.ps{padding:6px 2px;font-size:14px;font-weight:650;line-height:1.2}
+.pad button.ps span{font-size:12px;color:#c7dcff;font-weight:500;margin-top:3px}
+input,select,textarea{background:#0f1115;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:15px;width:100%}
+textarea{min-height:80px;font-family:ui-monospace,monospace;font-size:13px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+#log{background:#10141c;border:0;border-radius:0;padding:8px 18px;height:clamp(300px,57vh,610px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;scrollbar-color:#374762 transparent;font-family:ui-monospace,monospace;font-size:12px;margin:0}
+#log .w{color:#e6b450}#log .e{color:#f07178}#log .b{color:#59c2ff}
+.blk{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.blk h3{margin:0 0 6px;font-size:15px}
+.tb{margin-top:8px}label.chk input[type=radio]{width:auto;margin:0}
+.act{display:none;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:#1a1f29;font-size:14px}
+.act.on{display:flex}.act.ok{border-color:#2e7d4f;background:#15261c}.act.bad{border-color:var(--bad);background:#2a1618}
+.act .ic{width:16px;height:16px;flex:none;border-radius:50%}
+.act.run .ic{border:2px solid var(--muted);border-top-color:var(--acc);animation:spin .8s linear infinite}
+.act.ok .ic::before{content:"\2713";color:#4cd38a;font-weight:700}.act.bad .ic::before{content:"\2715";color:#f07178;font-weight:700}
+@keyframes spin{to{transform:rotate(360deg)}}
+button.b:active{transform:scale(.96)}button.b.sent{outline:2px solid var(--acc);outline-offset:2px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:10;pointer-events:none;font-size:14px;width:max-content;max-width:min(90vw,490px);overflow-wrap:anywhere;text-align:center;background:#222833;border:1px solid var(--line);padding:10px 14px;border-radius:10px;box-shadow:0 5px 25px #0006;display:none}
+/* Macro editor */
+#editor{--sub:#adb8cd;--blue:#8eb3ff;--edge:#333c4c;--soft:#222936;padding:0;isolation:isolate}
+#editor [hidden]{display:none!important}
+#editor button,#editor summary{cursor:pointer}
+#editor button{font:inherit;font-weight:550;font-size:13px;border:0;border-radius:8px;color:var(--text);background:var(--soft);min-height:36px;padding:7px 11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
+#editor button:disabled{opacity:.42;cursor:default}
+#editor button.primary{background:#356aff;color:white}
+#editor button.flat{background:transparent;color:var(--sub)}
+#editor button.danger{color:#ff979d}
+#editor button:hover:not(:disabled){filter:brightness(1.23);box-shadow:inset 0 0 0 1px #ffffff20}
+#editor :focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#editor svg{width:17px;height:17px;flex:none;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#editor .flex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#editor .grow{flex:1;min-width:0}
+#editor .top{background:#191e28;position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:14px 18px;border-radius:12px 12px 0 0;border-bottom:1px solid var(--edge)}
+#editor .top small{color:var(--sub);font-size:11px;font-weight:600;letter-spacing:1.3px;text-transform:uppercase}
+#editor h2{color:var(--text);font-size:20px;margin:0;overflow-wrap:anywhere;letter-spacing:-.3px}
+#editor .top .primary{padding:9px 18px}
+#editor .top .rename{padding:4px;min-height:28px}
+#editor .top .flat{min-width:32px}
+#editor .sub{padding:14px 18px;border-bottom:1px solid var(--line)}
+#editor .toggle{display:flex;align-items:center;gap:10px;font-size:14px;margin:0;color:var(--text);cursor:pointer}
+#editor .toggle input{appearance:none;flex:none;margin:0;width:36px;height:21px;padding:2px;border-radius:12px;background:#41495a;border:none;cursor:pointer}
+#editor .toggle input:after{content:'';display:block;width:17px;height:17px;background:white;border-radius:50%}
+#editor .toggle input:checked{background:var(--acc)}
+#editor .toggle input:checked:after{transform:translateX(15px)}
+#editor .sheet{padding:18px}
+#editor h3{margin:0;font-size:17px}
+#editor .sum,#editor .note{color:var(--sub);font-size:12px}
+#editor .sum{font-variant-numeric:tabular-nums;margin-top:3px}
+#editor .stepHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#editor .stepHead h3{margin-right:auto}
+#editor .stepHead .toggle{font-size:13px;color:var(--sub);gap:7px;min-height:36px}
+#editor .stepHead .toggle input{width:32px;height:19px}
+#editor .stepHead .toggle input:after{width:15px;height:15px}
+#editor .stepHead .toggle input:checked:after{transform:translateX(13px)}
+#editor .stepHead .toggle:has(:checked){color:var(--blue)}
+#editor .unit{display:flex;padding:3px;border-radius:9px;background:#10131a;gap:2px}
+#editor .unit button{min-width:38px;min-height:30px;padding:4px 8px;background:transparent;color:var(--sub)}
+#editor .unit [aria-pressed=true]{color:white;background:#354460}
+#editor .track{--timing:180px;display:grid;grid-template-columns:52px minmax(0,1fr) var(--timing);column-gap:12px;align-items:center;padding:9px 10px}
+#editor .columns{font-size:12px;color:var(--sub);padding-top:17px;padding-bottom:7px}
+#editor .columns span:last-child{text-align:center}
+#editor .step{margin-bottom:6px;border:1px solid var(--edge);background:#1d232e;border-radius:11px;scroll-margin:115px 0 15px}
+#editor .step.active{border-color:#527dd3;background:#1e293e}
+#editor .step.target{box-shadow:0 -3px var(--blue)}
+#editor .step.moving{opacity:.55}
+#editor .grip{color:var(--sub);display:flex;align-items:center;gap:5px;font:13px ui-monospace,monospace;cursor:grab;touch-action:none;user-select:none;align-self:stretch}
+#editor .grip svg{color:#8393ab;stroke-width:3.3}
+#editor .active .grip{color:var(--blue)}
+#editor button.pick{min-width:0;justify-content:flex-start;background:#131821;border:1px solid var(--edge);padding:6px 10px;gap:10px;height:40px;font-size:14px}
+#editor .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:left}
+#editor .pick svg:first-child{color:var(--blue);width:19px;height:19px}
+#editor .pick svg:last-child{width:14px;color:var(--sub)}
+#editor .step .time{display:flex;align-items:center;background:#11161f;border-radius:9px;border:1px solid var(--edge);font-size:12px;color:var(--sub);height:40px;overflow:hidden}
+#editor .time button{font-size:19px;font-weight:400;border-radius:0;flex:0 0 37px;padding:0;color:#cee0ff;background:#262f40}
+#editor .time input{min-width:0;text-align:center;border:0;background:transparent;font:500 15px system-ui;font-variant-numeric:tabular-nums;padding:6px 0;color:#fff}
+#editor .time:focus-within{border-color:var(--blue)}
+#editor .time input:focus-visible{outline:none}
+#editor .time input[aria-invalid=true]{color:#ffa8af}
+#editor .time span{margin-right:7px;pointer-events:none}
+#editor .step:focus-within{border-color:#527dd3}
+#editor .tools{margin:0 9px;padding:4px 0 7px;gap:5px}
+#editor .step .track+.tools{border-top:1px solid #ffffff12;padding-top:8px}
+#editor .step .track:has(+.tools){background:#ffffff03;border-radius:11px 11px 0 0}
+#editor .step .ops button{background:#242d3e}
+#editor .step .ops button:disabled{opacity:.35}
+#editor .tools button{background:#2b3a54;min-height:32px;padding:6px 9px;font-size:12px}
+#editor .tools button.chosen{color:#bbd4ff;box-shadow:inset 0 0 0 1px #709cf3}
+#editor .pressTools{display:grid;grid-template-columns:178px repeat(5,minmax(0,1fr));align-items:center}
+#editor .pressTools .holdLabel{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;margin:0 0 2px}
+#editor .holdVal{margin-left:auto;width:92px;padding:5px 8px;font-size:16px;text-align:center;border-radius:7px}
+#editor .holdVal[aria-invalid=true]{border-color:#ff979d}
+#editor .holdError{grid-column:1/-1;color:#ffb1b1;font-size:12px}
+#editor .tools .note{min-width:67px}
+#editor .pick.held span{display:flex;gap:5px;align-items:center}
+#editor .held b{overflow:hidden;text-overflow:ellipsis;font-weight:inherit}
+#editor .held small{color:#a6c4ff;font-size:12px;flex:none}
+#editor .held small:before{content:'· '}
+#editor .tools .ops{margin-left:auto;display:flex;gap:3px}
+#editor .choose{padding:12px;background:#151c27;border-radius:0 0 10px 10px}
+#editor .psChoices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+#editor .psChoices button{background:#263a5b;color:#cee1ff;font-size:13px;line-height:1.2;padding:7px 4px;min-height:42px}
+#editor .psChoices [aria-pressed=true]{box-shadow:inset 0 0 0 1px #87aeff;background:#304e80;color:white}
+#editor .pick.psAction{gap:5px}
+#editor .pick.psAction span{white-space:normal;line-height:1.1}
+#editor .keys{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#editor .choose form{margin-top:10px}
+#editor .keys button.longKey{grid-column:span 2}
+#editor .keys button{min-width:0;padding:5px;font-size:12px}
+#editor .choose input{width:100%;min-width:0;flex:1;font-size:16px}
+#editor .foot{margin-top:12px}
+#editor .foot .add{border:1px dashed #516fa8;background:#1b2840;color:#a8c7ff}
+#editor .foot .record:before{content:'';width:8px;height:8px;border-radius:50%;background:#ff737b}
+#editor .aux{border-top:1px solid var(--line);padding:14px 18px;font-size:14px}
+#editor summary{color:#c3cee2;font-size:14px;font-weight:550}
+#editor summary .note{float:right;font-weight:400}
+#editor .aux[open]>summary{margin-bottom:10px}
+#editor .aux .sheet{padding:15px 0 0}
+#editor .aux .chk{font-size:14px;color:var(--text);font-weight:400}
+#editor .history{border-top:1px solid var(--line);padding:10px 15px}
+#editor .hint{color:var(--sub)}
+#editor #recBox{border:1px solid #704750;border-radius:10px;margin:8px 0;padding:14px;background:#261e27}
+#editor #recBox .pad{margin:12px auto}
+#editor #recBox .pad button{font-size:16px;min-height:45px}
+#editor #recBox .r{background:#b93343}
+@media(max-width:600px){
+ #editor{margin-inline:-5px}
+ #editor .top{padding:10px;gap:4px}
+ #editor .top .primary{padding:8px 12px}
+ #editor h2{font-size:17px}
+ #editor .sheet,#editor .sub,#editor .aux{padding:12px 10px}
+ #editor .track{--timing:137px;grid-template-columns:29px minmax(0,1fr) var(--timing);column-gap:5px;padding:7px 5px}
+ #editor .grip{font-size:11px;gap:1px}
+ #editor .grip svg{width:12px}
+ #editor button.pick{gap:4px;padding:5px 6px;font-size:13px}
+ #editor .time button{flex-basis:32px}
+ #editor .time input{font-size:16px;letter-spacing:-.6px}
+ #editor .time span{display:none}
+ #editor .pick.held span{display:block;line-height:1.16}
+ #editor .pick.held .timeoutLabel{font-size:12px}
+ #editor .pick:has(.timeoutLabel) svg:first-child{display:none}
+ #editor .held b,#editor .held small{display:block}
+ #editor .held small:before{content:none}
+ #editor .pressTools{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #editor .pressTools .holdLabel{grid-column:1/-1}
+ #editor .step:has(.tools){margin-bottom:13px}
+ #editor .choose{scroll-margin:145px 0 15px}
+ #editor .tools .note{width:100%}
+ #editor .tools .ops{margin:3px 0 1px;width:100%;gap:5px}
+ #editor .tools button{min-height:36px;flex:1;padding:5px}
+ #editor .keys{grid-template-columns:repeat(3,1fr)}
+ #editor .pick.psAction span{font-size:12px}
+ #editor .pick.psAction svg:first-child{display:none}
+ #editor .foot{gap:5px}
+ #editor .foot button{padding:7px 9px}
+ #editor .aux .note{float:none;display:block;margin-left:15px}
+ #editor .step{scroll-margin:95px 0 15px}
+ #editor .columns{padding-top:12px}
+}
+@media(max-width:365px){
+ #editor .track{--timing:121px;column-gap:3px;grid-template-columns:19px minmax(0,1fr) var(--timing)}
+ #editor .grip svg,#editor .pick svg:last-child{display:none}
+ #editor .time button{flex-basis:28px}
+ #editor .psChoices button{font-size:12px}
+ #editor .pick.held .timeoutLabel{font-size:11px}
+ #editor .psChoices svg{display:none}
+ #editor .foot button{font-size:12px;padding:6px}
+ #editor .sum{font-size:11px}
+ #editor .stepHead{gap:5px}
+ #editor .stepHead h3{font-size:15px}
+ #editor .stepHead .toggle{font-size:12px;gap:4px}
+ #editor .stepHead .unit button{min-width:30px;padding:4px}
+}
+
+button,input,summary{font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,summary{cursor:pointer}
+.mast button,#control button{color:inherit;background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #87b4ff;outline-offset:3px}
+svg.ico{width:21px;height:21px;flex:none;display:block;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.mast{border-bottom:1px solid var(--line);background:#12151d}
+header,main{max-width:1010px;padding:0 30px;margin:auto}
+header{display:flex;align-items:center;flex-wrap:wrap;height:80px;gap:12px}
+header h1{display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.7px;font-weight:680;margin:0}
+h1 .ico{width:32px;height:32px;color:#729dff;stroke-width:1.7}
+header .links{order:2;gap:14px;color:#bbcae3;height:44px;margin-left:26px}
+.links svg:last-child{color:#7ea8ff}
+nav{display:flex;align-self:stretch;gap:clamp(20px,3vw,39px);margin-left:auto;padding:0;overflow-x:auto}
+nav button[data-t]{height:100%;position:relative;font-size:14px;font-weight:550;color:var(--muted);border-radius:0}
+nav button[data-t].on{color:white}
+nav button.on:after{content:'';position:absolute;inset:auto 0 0;height:3px;background:#5685ff;border-radius:3px 3px 0 0}
+main{padding-top:18px;padding-bottom:24px}
+#control.on{display:grid;grid-template-columns:1.05fr 1fr;gap:24px;align-items:start}
+#control h2{margin:0;color:var(--text);font-size:19px;letter-spacing:-.45px;font-weight:640}
+.heading{display:flex;align-items:center;justify-content:space-between}
+.heading button.subtle,#control .subtle{font-size:13px;font-weight:500;gap:7px;min-height:32px;color:#aab8cf}
+#control .shortcuts .subtle{color:#91b3ff;gap:4px}
+#control .subtle svg{width:18px;height:18px}
+#control .shortcuts .subtle svg{width:15px;stroke-width:2}
+.hero,.remote,#quick button.launch{border:1px solid var(--line);border-radius:20px;background:var(--card)}
+#control .hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:24px;border-radius:16px;background:linear-gradient(115deg,#182238,#1c2a48);border-color:#304467}
+#control .hero h2{font-size:22px;font-weight:630;letter-spacing:-.6px}
+#powerState{display:flex;align-items:center;gap:9px;font-size:15px;color:#d4deee;margin-top:5px}
+#powerState:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--lamp);box-shadow:0 0 9px color-mix(in srgb,var(--lamp) 40%,transparent)}
+#control #wake,#control form button{padding:0 18px;min-height:44px;font-weight:600;background:#396dff;color:white;border-radius:11px;box-shadow:inset 0 1px 0 #91baff66,0 3px 12px #112c7d40;font-size:15px}
+#control #wake{margin:0;gap:10px;white-space:nowrap}
+#control #wake:disabled{background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff18;cursor:default;opacity:1;color:#c7ddff}
+#control #wake svg{width:19px;stroke-width:2.1}
+.shortcuts{margin:22px 0 0}
+.shortcuts .heading{margin:0 2px 12px}
+#quick{display:grid;gap:9px}
+#control #quick .launch{gap:14px;text-align:left;justify-content:flex-start;padding:11px 18px 11px 12px;border-radius:15px;background:#191e29;border:1px solid #2a3241;font-weight:570;min-width:0}
+.launch .glyph{background:var(--shade);color:var(--ink);border-radius:11px;display:grid;place-items:center;width:40px;height:40px;flex:none}
+.launch .glyph svg{width:22px;height:22px}
+.launch .title{overflow-wrap:anywhere;line-height:1.2}
+.launch>svg{margin-left:auto;color:#93a1ba;width:17px}
+#control .launch.running{border-color:var(--ink)!important;box-shadow:0 0 0 1px var(--ink)}
+.remote{padding:20px 24px 0;background:linear-gradient(150deg,#1c212c,#161922);overflow:hidden}
+.keysArea{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;gap:23px 10px;padding:19px 0 23px}
+.dial{--size:264px;grid-column:1/-1;position:relative;width:var(--size);aspect-ratio:1;border-radius:50%;background:linear-gradient(155deg,#363e50,#232938 70%);box-shadow:inset 0 2px 1px #ffffff20,inset 0 -3px 2px #080c18a1,0 0 0 5px #0f131c,0 2px 1px 5px #ffffff12,0 10px 24px #0005}
+.dial:before{content:'';position:absolute;inset:26%;background:#141925;border-radius:50%;box-shadow:0 1px 0 1px #ffffff0f,inset 0 2px 5px #0005}
+#control .dir{position:absolute;inset:0;width:100%;height:100%;clip-path:polygon(0 0,100% 0,62% 38%,38% 38%);border-radius:50%;padding-bottom:74%;color:#e1e9fa;rotate:var(--turn,0deg)}
+.dir[data-key=right]{--turn:90deg}.dir[data-key=down]{--turn:180deg}.dir[data-key=left]{--turn:270deg}
+.dir svg.ico{width:30px;height:30px;stroke-width:2.1;rotate:calc(-1 * var(--turn,0deg))}
+#control .enter{position:absolute;inset:28.5%;background:linear-gradient(155deg,#5888ff,#285cf2 85%);box-shadow:inset 0 2px 2px #ffffff3d,inset 0 -3px 2px #123cbe,0 3px 10px #080f2b88;border-radius:50%;flex-direction:column;gap:2px;font-size:13px;font-weight:550;letter-spacing:-.3px}
+#control .keysArea>button{display:flex;flex-direction:column;gap:6px;padding:6px 1px;line-height:1.15;color:#cdd7ea;font-size:12px;font-weight:520;background:#252b39;border:1px solid #323949;width:100%;min-height:68px;border-radius:13px;box-shadow:0 2px 3px #0002}
+.keysArea>button svg.ico{width:21px;height:21px;color:#edf2ff}
+#control button.sent,#control .dir:active{background:#426bc8!important;color:white}
+#manual{border-top:1px solid #2c3240;color:#aebacf;font-size:14px}
+summary::-webkit-details-marker{display:none}
+#manual summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:54px;font-weight:510}
+#manual summary svg:last-child{margin-left:auto;width:17px}
+#manual[open] summary svg:last-child{transform:rotate(180deg)}
+#manual form{display:flex;gap:8px;padding-bottom:18px}
+#manual input{min-width:0;font-size:16px}
+
+#macros{max-width:740px;margin:auto}
+@media(hover:hover){
+ #control button:hover,header button:hover{filter:brightness(1.19)}
+ #control .dir:hover{background:#ffffff0b}
+ nav button[data-t]:hover{color:white}
+}
+@media(max-width:870px){
+ header,main{padding-inline:19px}
+ #control.on{gap:15px}
+ .remote{padding-inline:17px}
+ .dial{--size:244px}
+ .keysArea{gap:30px 6px;padding:25px 0}
+ header .links{margin-left:8px}
+}
+@media(max-width:750px){
+ header,main{max-width:520px;padding-inline:16px}
+ header{height:auto;gap:0 10px;padding-top:8px}
+ header h1{font-size:19px;gap:8px}
+ header .links{order:0;margin-left:auto;gap:12px}
+ header .links .ico{width:19px}
+ h1 .ico{width:28px}
+ nav{width:100%;justify-content:space-between;gap:5px;height:46px}
+ nav button[data-t]{font-size:14px}
+ main{padding-bottom:16px}
+ #control.on{display:block}
+ #powerState{font-size:13px;margin-top:3px;gap:7px}
+ #powerState:before{width:7px;height:7px}
+ #control #wake{min-height:40px;padding:0 14px;font-size:14px;gap:8px}
+ #control #wake svg{width:17px}
+ #control h2{font-size:17px}
+ .shortcuts{margin-top:14px}
+ .shortcuts .heading{margin-bottom:8px}
+ #quick{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+ #control #quick .launch{flex-direction:column;padding:14px 4px;gap:9px;background:#1b202c;font-size:14px;text-align:center;justify-content:center;border-radius:14px}
+ .launch .glyph{background:none;width:auto;height:auto}
+ .launch .glyph svg.ico{width:24px;height:24px}
+ .launch>svg{display:none}
+ .remote{margin-top:18px;border-radius:18px;padding:12px 16px 0}
+ .dial{--size:clamp(184px,54vw,228px)}
+ .dir svg.ico{width:25px;height:25px}
+ .keysArea{gap:19px 9px;padding:10px 0 14px}
+ #control .keysArea>button{border-radius:11px}
+ .keysArea>button svg.ico{width:19px;height:19px}
+ #manual summary{min-height:46px;font-size:13px}
+}
+@media(max-width:360px),(max-width:750px) and (max-height:790px){
+ header,main{padding-inline:12px}
+ header{padding-top:3px}
+ nav{height:40px}
+ nav button[data-t]{font-size:13px}
+ #control #wake{font-size:13px}
+ .shortcuts{margin-top:10px}
+ .shortcuts .heading{margin-bottom:5px}
+ #control #quick .launch{padding:10px 3px;gap:6px;font-size:13px}
+ .remote{margin-top:12px;padding:8px 12px 0}
+ .dial{--size:clamp(158px,25vh,195px)}
+ .keysArea{padding:7px 0 10px;gap:14px 6px}
+ #manual summary{min-height:42px}
+}
+@media(max-width:750px) and (min-height:791px){.dial{--size:clamp(177px,min(54vw,100vh - 616px),228px)}}
+@media(max-width:365px) and (max-height:650px){
+ .shortcuts{margin-top:5px}
+ .shortcuts .heading{margin-bottom:3px}
+ #control #quick .launch{padding:7px 3px}
+ .remote{margin-top:8px;padding-top:5px}
+ .dial{--size:142px}
+ .keysArea{gap:12px 6px}
+}
+#control .enter svg{height:26px;width:26px;stroke-width:2.5}
+#control [data-key=esc] svg{color:#ffa3a7;stroke-width:2.25}
+[hidden]{display:none!important}
+input,select{accent-color:#5786ff;min-width:0}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,summary:focus-visible{outline-offset:1px}
+#control .keysArea>button[data-key*=pause]{background:#243458;border-color:#374e7d;color:#dcE8ff}
+#control .keysArea>button[data-key*=pause] svg{color:#abc8ff}
+#control .keysArea>button.sent{background:#386bff}
+#control #kb{max-width:70%}
+#feedback{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.links:hover{background:#202939}
+#tray{max-width:740px;margin:0 auto 18px;padding:14px 18px 17px;border-radius:15px;background:#1a2130;border:1px solid #324769}
+#tray .heading{gap:15px;margin-bottom:6px}
+#tray .heading button{min-height:30px;padding:4px 7px}
+#tray p{margin:4px 0 8px;color:#b8c5d8;font-size:13px}
+.inner{max-width:740px;margin:auto}
+.inner button,#tray button,.library button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;border:1px solid #313949;background:#252d3b;color:#e3eaf7;padding:8px 13px;border-radius:10px;font-size:14px;font-weight:560}
+.inner button:hover,#tray button:hover,.library button:hover{filter:brightness(1.13)}
+.inner button.primary,.library .primary{background:#386bff;border-color:#4875f6;color:white}
+.inner button.danger{color:#ffabb2;background:#3a202a;border-color:#64333e}
+.inner button.text,.library button.light{color:#9fc0ff;background:transparent;padding:0 3px;border:0}
+.inner button.text.danger{color:#f89a9f;font-size:13px;padding:0;min-height:31px}
+.inner button svg.ico,.library button svg.ico,#tray button svg.ico{width:17px;height:17px}
+.pageHead,.library .heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:8px}
+.pageHead h2,.library .heading h2{color:var(--text);font-size:23px;font-weight:650;letter-spacing:-.7px;margin:0}
+#settings .pageHead{position:sticky;top:0;padding:10px 0;margin:-10px 0 8px;background:var(--bg);z-index:2}
+#settings .block{scroll-margin:75px}
+.state{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#75dfb1;font-weight:550}
+.state:before{content:'';border-radius:8px;background:currentColor;width:7px;height:7px}
+.state.wait{color:#ffbf69}
+.block,.ident,.consoleLog{background:#191d27;border:1px solid #2a3241;border-radius:15px;margin:0 0 12px;overflow:hidden}
+.block summary,.ident{display:flex;align-items:center;gap:12px;padding:16px 19px;font-weight:590;font-size:16px;list-style:none}
+.block summary>svg:first-child,.ident>svg{color:#92b7ff;width:21px;height:21px}
+.block summary>svg:last-child{width:17px;height:17px;color:#b9c5d9;margin-left:auto}
+.block summary small,.ident small,.ip{font-size:13px;font-weight:450;color:#aab8cf;margin-left:auto;max-width:40%;overflow-wrap:anywhere}
+.block summary small+svg:last-child{margin-left:0}
+.block[open] summary>svg:last-child{transform:rotate(180deg)}
+.block[open] summary{border-bottom:1px solid #2a3241}
+.block summary:hover{background:#202736}
+.block .inside{padding:16px 19px 19px}
+.block .inside p{color:#b2bfd2;font-size:13px;line-height:1.45;margin:0 0 12px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 20px}
+.fields label,.split label{color:#c3cee0;display:flex;flex-direction:column;justify-content:end;gap:6px;font-size:13px;font-weight:500;margin:0}
+.fields label.wide{grid-column:1/-1}
+.fields input,.fields select,.inner input[type=file]{font:400 15px/1.4 system-ui;padding:10px 12px;border:1px solid #303a4d;border-radius:9px;background:#10141d;color:white}
+.fields label .inline{display:flex;align-items:center;position:relative}
+.fields .inline input{padding-right:45px}
+.inline em{position:absolute;right:13px;font-style:normal;color:var(--muted);font-size:13px;pointer-events:none}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+.inner input[type=checkbox],.inner input[type=radio]{width:17px;height:17px;flex:none;margin:0}
+.inner input[type=file]{font-size:13px;margin:8px 0 12px}
+input::file-selector-button{border:0;background:#293448;border-radius:6px;padding:7px 10px;color:#dfebff;font:inherit;cursor:pointer;margin-right:10px}
+input:focus-visible,select:focus-visible{border-color:#678bec}
+.footnote{font-size:12px;color:#9aa8be;margin:17px 5px}
+.ident{background:linear-gradient(112deg,#192134,#192c54);border-color:#304471;padding:21px}
+.ident>svg{width:32px;height:32px}
+.ident div{min-width:0;overflow-wrap:anywhere}
+.ident small{display:block;max-width:unset;margin:3px 0 0}
+.ip{font:13px ui-monospace,monospace;color:#c5dafa}
+.actions,.logTools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+.fields+button{margin-top:16px}
+.actions label,.opt,.logTools label{display:flex;align-items:center;gap:8px;font-size:14px;color:#d7dfed;margin:0 8px 0 0;cursor:pointer}
+label.opt{margin:0 0 12px}
+.split{margin-top:18px;padding-top:16px;border-top:1px solid #2f3541}
+.split label{font-size:14px;font-weight:600}
+.inner progress{width:100%;height:8px;accent-color:var(--acc)}
+.logTools{padding:12px 16px;margin:0;gap:7px}
+.logTools label{margin-right:auto}
+.logFoot{display:flex;justify-content:space-between;gap:12px;color:#aab6cb;padding:11px 17px;font-size:12px}
+.logFoot span:first-child{white-space:nowrap}
+.card.library{padding:0;border:0;background:transparent}
+.macroLine{display:flex;align-items:center;gap:14px;padding:16px;background:#191e29;border:1px solid #2a3241;border-radius:15px;margin:0 0 11px}
+.macroLine .glyph{background:var(--shade);color:var(--ink);display:grid;place-items:center;flex:none;border-radius:12px;width:43px;height:43px}
+.macroLine .desc{flex:1;min-width:0;overflow-wrap:anywhere}
+.desc b{font-size:16px;display:inline}
+.desc small{display:block;color:#a9b5ca;margin-top:3px;font-size:13px}
+.macroLine .tag{font-size:11px;border-color:#354666;color:#acccff;vertical-align:1px}
+.macroLine .actions{margin:0;gap:7px}
+.library .new{width:100%;height:48px;color:#a8c7ff;border:1px dashed #506a95;background:#19253a}
+#deleted{margin-top:16px;font-size:14px;color:#aab8d0}
+#deleted a{color:#a8caff}
+#editor .hint{overflow-wrap:anywhere}
+[aria-current=page]{font-weight:600}
+@media(max-width:750px){
+ .pageHead,.library .heading{margin-bottom:13px}
+ .pageHead h2,.library .heading h2{font-size:21px}
+ .block summary,.ident{padding:14px;gap:9px;font-size:15px}
+ .block summary small{font-size:12px;max-width:35%}
+ .block .inside{padding:14px}
+ .fields{gap:13px 10px}
+ .fields input,.fields select{font-size:16px;padding:8px 10px}
+ .fields .inline input{padding-right:34px}
+ .inline em{right:10px;font-size:12px}
+ .fields label{font-size:12.5px}
+ .ip{font-size:11px}
+ #control .keysArea>button{font-size:11px;gap:3px;min-height:61px}
+ .keysArea{gap:18px 7px}
+ .macroLine{flex-wrap:wrap;gap:11px;padding:14px}
+ .macroLine .actions{width:100%}
+ .macroLine .actions button{flex:1;padding-inline:5px}
+ .logTools{padding:10px 12px}
+ .logTools button span{display:none}
+ .logTools button{padding:8px 10px}
+ #log{padding:5px 13px}
+ .ident strong{font-size:15px}
+ .ident small{font-size:11px}
+}
+@media(max-width:365px){
+ .ip{display:none}
+ #control .keysArea>button{font-size:10px;min-height:57px}
+ .keysArea{gap:12px 4px;grid-template-rows:auto}
+ .dial{grid-area:1/1/2/-1}
+ .inner button,.library button{font-size:13px;padding:8px 9px}
+ .block summary small{font-size:11px}
+ .fields{gap:12px 7px}
+ .fields .inline input{padding-left:6px}
+ .logTools label{font-size:12px}
+}
+#ver{font-size:12px;letter-spacing:0;font-weight:500;color:#a6b1c6}
+.indicators{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 auto 18px;font-size:13px;font-weight:500}
+.indicators span{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:20px;line-height:1.35;color:#ced7e7;background:#1a202b;border:1px solid #2a3241;white-space:nowrap}
+.indicators span:before{content:'';height:7px;width:7px;border-radius:50%;background:#7c8ba3}
+.indicators .good:before{background:#54e4af}
+.indicators .pending:before{background:#ffb34e}
+.indicators .missing:before{background:#ff8585}
+#actbar{font-size:13px;color:#a8c6ff;margin:-5px 0 12px}
+@media(min-width:751px) and (max-width:900px){
+ header{gap:7px}
+ header h1{gap:6px;font-size:19px}
+ nav{gap:16px}
+ #control .hero{padding:16px}
+ #control .hero h2{font-size:19px}
+ #control #wake{font-size:14px;padding:0 12px}
+}
+@media(max-width:750px){
+ main{padding-top:12px}
+ .indicators{font-size:12px;margin-bottom:12px;gap:5px}
+ .indicators span{padding:4px 8px;gap:6px}
+ .indicators span:before{width:6px;height:6px}
+ #control .hero{padding:15px 16px}
+ #control .hero h2{font-size:19px}
+}
+@media(max-width:359px){
+ header h1{font-size:17px;gap:5px}
+ #ver{font-size:11px}
+ header{column-gap:6px}
+ #control .hero{padding:13px 10px}
+ #control .hero h2{font-size:17px}
+ #control #wake{padding:0 9px;gap:5px}
+ .indicators span{font-size:11px;padding-inline:6px}
+}
+#lastErr:empty{display:none}
+#actText{overflow-wrap:anywhere}
+</style></head><body><div class="mast">
+<header>
+  <h1><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.5h11c3 0 4 5 5 10 .8 4.7-2.6 5.2-5 2l-1.6-2h-8l-1.6 2c-2.5 3.2-5.8 2.7-5-2 1-5 2-10 5.2-10ZM7.4 8.5v4m-2-2h4m6.3 1h.35m2.1-2.4h.3"/></svg> PS5 Remote <span id="ver"></span></h1>
+  <button class="links" aria-label="Connection details" onclick="showLinks()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 11.6a10 10 0 0 1 13 0M9 15a5 5 0 0 1 6 0M11.9 18.6h.2"/></svg> <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17l12-10-6-5v20l6-5L6 7"/></svg></button>
+  <nav>
+    <button class="on" data-t="control">Control</button>
+    <button data-t="macros">Macros</button>
+    <button data-t="settings">Settings</button>
+    <button data-t="device">Device</button>
+    <button data-t="logtab">Log</button>
+  </nav>
+</header>
+</div>
+<main>
+<div class="indicators" role="status" aria-label="Device and console status">
+ <span id="pStatus"></span><span id="pKb"></span><span id="pPs"></span>
+ <span id="pJb" hidden></span><span id="pMq"></span>
+</div>
+<div id="actbar" class="act" role="status"><span class="ic"></span><span id="actText"></span></div>
+<aside id="tray" hidden><div class="heading"><b>Connections</b><button onclick="this.closest('aside').hidden=true">Close</button></div><p id="info"></p><button onclick="toggleLink()" id="trayLink">Connect</button></aside>
+<section id="control" class="on">
+ <div class="leftcol">
+  <div class="hero">
+   <div><h2>PlayStation 5</h2>
+   <div id="powerState" role="status">Unknown</div></div>
+   <button id="wake" onclick="act('/api/wake')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.3 5.2a9 9 0 1 0 11.4 0"/></svg> Wake console</button>
+  </div>
+  <div id="lastErr" class="hint"></div><div class="shortcuts">
+   <div class="heading"><h2>Macros</h2><button class="subtle" onclick="openTab('macros')">Manage <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></button></div>
+   <div id="quick"></div>
+  </div>
+ </div>
+ <div class="remote">
+   <div class="heading"><h2>Remote</h2><button class="subtle" id="kb" onclick="showLinks()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15.5h8"/></svg> <span id="feedback" aria-live="polite">Idle</span></button></div>
+   <div class="keysArea">
+    <div class="dial">
+     <button class="dir" aria-label="Up" data-key="up"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg></button>
+     <button class="dir" aria-label="Right" data-key="right"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></button>
+     <button class="dir" aria-label="Down" data-key="down"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></button>
+     <button class="dir" aria-label="Left" data-key="left"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg></button>
+     <button class="enter" aria-label="Enter" data-key="enter"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg> Enter</button>
+    </div>
+    <button aria-label="Back" data-key="esc"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z"/></svg> Back</button>
+    <button data-key="hold:pause:1500" aria-label="PS Home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7.5 9 7.5v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2Z"/></svg> PS · Home</button>
+    <button data-key="pause" aria-label="PS Control Center"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5.5h11c3 0 4 5 5 10 .8 4.7-2.6 5.2-5 2l-1.6-2h-8l-1.6 2c-2.5 3.2-5.8 2.7-5-2 1-5 2-10 5.2-10ZM7.4 8.5v4m-2-2h4m6.3 1h.35m2.1-2.4h.3"/></svg> PS · Control Center</button>
+    <button data-key="backspace"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12q2 0 2 2v10q0 2-2 2H8L2 12ZM12 10l5 4m-5 0 5-4"/></svg> Backspace</button>
+   </div>
+   <details id="manual"><summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7 2 12l5 5M17 7l5 5-5 5M14 4l-4 16"/></svg> Send sequence <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></summary>
+   <form onsubmit="event.preventDefault();sendSeq()"><input aria-label="Sequence" id="seq" placeholder="up, right*2, wait:500, enter" autocomplete="off"><button type="submit">Send</button></form></details>
+ </div>
+</section>
+<section id="macros"><div class="card library"><div class="heading"><h2>Macros</h2><button class="light" onclick="document.getElementById('impFile').click()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4"/></svg> Import</button></div><input id="impFile" type="file" accept=".json,application/json" hidden onchange="importMacro(this)"><div id="mlist"></div><button class="new" onclick="newMacro()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg> New macro</button><div id="deleted" class="hint"></div></div><div class="card" id="editor" style="display:none">
+    <div class="top">
+      <div class="grow">
+        <small id="editState">Edit macro</small>
+        <div class="flex"><h2 id="edTitle"></h2><button class="flat rename" aria-label="Rename macro" title="Rename macro" onclick="renameMacro()" data-icon="pen"></button></div>
+        <input hidden id="mName" aria-label="Macro name" maxlength="15" placeholder="Macro name" oninput="$('#edTitle').textContent=this.value">
+      </div>
+      <button class="primary" data-icon="check" onclick="saveMacro()">Save</button>
+      <button class="flat" data-icon="close" title="Close editor" aria-label="Close editor" onclick="closeEditor()"></button>
+    </div>
+    <div class="sub"><label class="toggle"><input id="mWake" type="checkbox" onchange="syncText()">Turn on console first</label></div>
+    <div class="sheet" id="mainSteps"></div>
+    <details class="aux" id="condition">
+      <summary>If already jailbroken <span class="note" id="conditionText"></span></summary>
+      <label class="chk"><input type="radio" name="jbmode" value="run" onchange="jbMode()"> Run the same steps</label>
+      <label class="chk"><input type="radio" name="jbmode" value="skip" onchange="jbMode()"> Do nothing</label>
+      <label class="chk"><input type="radio" name="jbmode" value="alt" onchange="jbMode()"> Run alternative steps</label>
+      <div class="sheet" id="altBox"></div>
+    </details>
+    <div class="blk" id="recBox" style="display:none">
+      <h3 id="recTitle">Recording</h3>
+      <div class="hint" style="margin:0 0 8px">Every key goes to the console and is recorded with the pause before the next key.</div>
+      <div class="pad">
+        <button class="b s" onclick="key('esc')">Back</button>
+        <button class="b" onclick="key('up')">&uarr;</button>
+        <button class="b s ps" onclick="psKey(false)">PS <span>Control Center</span></button>
+        <button class="b" onclick="key('left')">&larr;</button>
+        <button class="b" onclick="key('enter')">Enter</button>
+        <button class="b" onclick="key('right')">&rarr;</button>
+        <button class="b s ps" onclick="psKey(true)">PS <span>Home</span></button>
+        <button class="b" onclick="key('down')">&darr;</button>
+        <button class="b s" onclick="key('backspace')">&#9003;</button>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="b r" onclick="recStop()">&#9632; Stop recording</button></div>
+    </div>
+
+    <details class="aux" id="advanced" ontoggle="if(this.open&&!rawDirty)toRaw()"><summary>Edit as text</summary>
+      <textarea id="raw" style="margin-top:8px" oninput="rawDirty=true"></textarea>
+      <div class="row tb"><button class="b s sm" onclick="fromRaw()">Apply text</button><button class="b s sm" onclick="toRaw()">Reload from editor</button></div>
+      <div class="hint">PS · Home = hold:pause:1500, PS · Control Center = pause. Keys: up down left right enter esc pause home backspace tab space a-z 0-9, ctrl+alt+x, right*3, hold:pause:1500, text:hello, macro:other, wait:500, waitjb:15000 (15 s default timeout for this step, separate from the boot timeout).
+        Options at the start: wake, skipjb. The steps after <code>jailbroken:</code> run instead when the console is already jailbroken.</div>
+    </details>
+
+    <div class="flex history">
+      <button class="b s" id="edPrev" onclick="loadPrevious()" style="display:none" title="Load the version before the last save into the editor">Previous version</button>
+      <button class="flat danger" id="edDel" onclick="delMacro(editing,true)" style="margin-left:auto">Delete</button>
+    </div>
+  </div>
+</section>
+
+<section id="settings" class="inner">
+ <form id="sform" onsubmit="applySettings(event)" autocomplete="off">
+  <div class="pageHead"><h2>Settings</h2><button class="primary" disabled id="saveSettings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg> Save settings</button></div>
+  <div id="groups"></div>
+ </form>
+</section>
+<section id="device" class="inner">
+ <div class="pageHead"><h2>Device</h2><span class="state" id="deviceState">…</span></div>
+ <div class="ident"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h6v6H9zM8 2v3m8-3v3M8 19v3m8-3v3M2 8h3m-3 8h3M19 8h3m-3 8h3"/></svg> <div><strong id="devName">ps5-remote</strong><small>ESP32</small></div><span class="ip" id="ip">—</span></div>
+ <details class="block" id="pairing" open>
+  <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17l12-10-6-5v20l6-5L6 7"/></svg> Keyboard pairing <small id="pairState"></small><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></summary>
+  <div class="inside"><p id="pairInfo">Pairing mode makes the keyboard visible for 2 minutes. Select it on the console under Settings › Accessories › General › Bluetooth Accessories.</p>
+   <div class="actions"><button id="pair" class="primary" onclick="act('/api/pair')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17l12-10-6-5v20l6-5L6 7"/></svg> Pairing mode</button><button id="link" onclick="toggleLink()">Connect</button></div>
+   <button class="danger text" onclick="if(confirm('Remove all Bluetooth pairings? The console has to pair the keyboard again (pairing mode). Macros and settings stay.'))act('/api/forget-pairings','x','reset pairing')">Reset Bluetooth pairing</button>
+  </div>
+ </details>
+ <details class="block" id="backupPanel">
+  <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Backup &amp; restore <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></summary>
+  <div class="inside">
+   <p>A backup is a JSON file with your macros and/or settings. Passwords (MQTT, web UI) and Wi-Fi are never included.</p>
+   <div class="actions"><label><input id="bkMacros" type="checkbox" checked> Macros</label><label><input id="bkSettings" type="checkbox" checked> Settings</label></div>
+   <button class="primary" onclick="backup()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Download backup</button>
+   <div class="split"><label for="rsFile">Restore from a backup or macro</label><input type="file" id="rsFile" accept=".json,application/json"></div>
+   <label class="opt"><input type="radio" name="rsMode" value="merge" checked> Add and overwrite macros with the same name</label>
+   <label class="opt"><input type="radio" name="rsMode" value="replace"> Replace all macros (macros not in the file are deleted)</label>
+   <button onclick="restore()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4"/></svg> Restore</button><div class="hint" id="rsResult" role="status"></div>
+  </div>
+ </details>
+ <details class="block" id="wireless">
+  <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 11.6a10 10 0 0 1 13 0M9 15a5 5 0 0 1 6 0M11.9 18.6h.2"/></svg> Wi-Fi <small id="ssidName"></small><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></summary>
+  <form class="inside" onsubmit="event.preventDefault();saveWifi()" autocomplete="off">
+   <p>Holding the BOOT button for 5 s forgets Wi-Fi and opens the setup access point.</p>
+   <div class="fields"><label>SSID<input id="wSsid" required maxlength="32"></label><label>Password<input type="password" id="wPass" placeholder="" autocomplete="new-password"></label></div>
+   <button class="primary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5.5 11.6a10 10 0 0 1 13 0M9 15a5 5 0 0 1 6 0M11.9 18.6h.2"/></svg> Save and restart</button>
+  </form>
+ </details>
+ <details class="block" id="firmware">
+  <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM9 9h6v6H9zM8 2v3m8-3v3M8 19v3m8-3v3M2 8h3m-3 8h3M19 8h3m-3 8h3"/></svg> Firmware <small id="fwVersion">—</small><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></summary>
+  <div class="inside">
+   <p>Choose firmware.bin for this device. Keep power connected throughout the update.</p>
+   <input type="file" id="fw" accept=".bin" aria-label="Firmware file">
+   <div class="actions"><button class="primary" id="update" onclick="ota()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4"/></svg> Update</button><button onclick="act('/api/reboot')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg> Restart</button></div>
+   <progress id="fwProgress" value="0" max="100" hidden></progress><div id="updateStatus" role="status" class="hint"></div>
+  </div>
+ </details>
+ <details class="block" id="reset">
+  <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg> Factory reset <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></summary>
+  <div class="inside"><p>Deletes all settings, macros, saved previous versions and Bluetooth pairings, then restarts. Download a backup first.</p>
+  <label class="opt"><input type="checkbox" id="frWifi" checked> Keep Wi-Fi (otherwise the setup access point opens)</label>
+  <button class="danger" onclick="factoryReset()">Factory reset</button></div>
+ </details>
+</section>
+<section id="logtab" class="inner">
+ <div class="pageHead"><h2>Log</h2><span class="state" id="logState">Live</span></div>
+ <div class="consoleLog">
+  <div class="logTools">
+   <label><input id="logFollow" type="checkbox" checked onchange="logPoll()"> Follow</label>
+   <button id="logPause" onclick="pauseLog()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h3.5v16H6zM14.5 4H18v16h-3.5z"/></svg> Pause</button>
+   <button onclick="logClear()" aria-label="Clear log" title="Clear log"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></svg> <span>Clear</span></button>
+   <button id="exportLog" onclick="logSave()" aria-label="Download log" title="Download log"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> <span>Download</span></button>
+  </div>
+  <div id="log" role="log" aria-label="Device log" tabindex="0"></div>
+  <div class="logFoot"><span id="eventCount"></span><span>Survives the restart that turning the console on needs. Times in brackets: ms since the device started.</span></div>
+ </div>
+</section>
+</main><div id="toast" role="status"></div><script>
+const $=s=>document.querySelector(s);
+let st={},macros={},steps=[],editing=null;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(t,bad){const e=$('#toast');e.textContent=t;e.style.borderColor=bad?'var(--bad)':'var(--line)';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500)}
+async function api(u,opt){const r=await fetch(u,opt);let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.ok===false)throw new Error(j.error||r.statusText);return j}
+let lastAction=0,expectRestart=0;
+function flash(){const b=document.activeElement;if(b&&b.tagName=='BUTTON'){b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),900)}}
+async function act(u,body,label){flash();try{const j=await api(u,{method:'POST',body:body===undefined||body===''?'x':body});lastAction=Date.now();
+ if(j.waking)expectRestart=Date.now();
+ const what=label||decodeURIComponent(u.split('/').pop());
+ const msg=j.waking?'Turning the console on - '+what+' runs when it is ready':j.skipped?'Nothing to do - console is already jailbroken':'Sent: '+what;
+ toast(msg);setAct('run',msg);schedule(300)}catch(e){toast(e.message,1);setAct('bad',e.message)}}
+function setAct(kind,text){const b=$('#actbar');b.className='act on '+kind;$('#actText').textContent=text}
+function showAct(){const a=st.activity||'',busy=st.status!='idle'||(st.keyboard&&st.keyboard.busy);
+ if(!a||(!busy&&st.activity_age_s>20&&Date.now()-lastAction>20000)){$('#actbar').className='act';return}
+ const kind=/^Failed:/.test(a)?'bad':(/^Done:/.test(a)&&!busy)?'ok':'run';setAct(kind,a)}
+let pollTimer=null;function schedule(ms){clearTimeout(pollTimer);pollTimer=setTimeout(poll,ms)}
+function key(k){act('/api/key/'+k)}
+function psKey(home){act('/api/key/pause'+(home?'?hold=1500':''),undefined,home?'PS · Home':'PS · Control Center')}
+function sendSeq(){const v=$('#seq').value.trim();if(!v)return toast('Enter keys first, e.g. up, right*2, enter',1);act('/api/sequence',v,'sequence')}
+const icons={"gamepad": "M6.5 5.5h11c3 0 4 5 5 10 .8 4.7-2.6 5.2-5 2l-1.6-2h-8l-1.6 2c-2.5 3.2-5.8 2.7-5-2 1-5 2-10 5.2-10ZM7.4 8.5v4m-2-2h4m6.3 1h.35m2.1-2.4h.3", "wifi": "M2 8a15 15 0 0 1 20 0M5.5 11.6a10 10 0 0 1 13 0M9 15a5 5 0 0 1 6 0M11.9 18.6h.2", "bt": "M6 17l12-10-6-5v20l6-5L6 7", "power": "M12 2v10M6.3 5.2a9 9 0 1 0 11.4 0", "up": "M6.5 14.5 12 9l5.5 5.5", "down": "M6.5 9.5 12 15l5.5-5.5", "left": "M14.5 6.5 9 12l5.5 5.5", "right": "M9.5 6.5 15 12l-5.5 5.5", "keyboard": "M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15.5h8", "back": "M9 4 3 10l6 6M3 10h12a5.5 5.5 0 0 1 0 11h-2", "home": "m3 10 9-7.5 9 7.5v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2Z", "pause": "M6 4h3.5v16H6zM14.5 4H18v16h-3.5z", "delete": "M8 5h12q2 0 2 2v10q0 2-2 2H8L2 12ZM12 10l5 4m-5 0 5-4", "code": "M7 7 2 12l5 5M17 7l5 5-5 5M14 4l-4 16", "x": "m6 6 12 12M6 18 18 6", "login": "M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6M3 12h12m-5-5 5 5-5 5", "media": "M4.5 4h15Q22 4 22 6.5v11Q22 20 19.5 20h-15Q2 20 2 17.5v-11Q2 4 4.5 4ZM10 8.5l5 3.5-5 3.5Z", "play": "M6 4.7q0-1.8 1.6-.9l12 7.3q1.6.9 0 1.8l-12 7.3Q6 21 6 19.3Z", "check": "m4 12 5 5L20 6", "circle": "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z", "cross": "M5 5l14 14M19 5 5 19", "time": "M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20ZM12 6v6l4 2", "arrows": "M5 8h14l-4-4M19 16H5l4 4", "chip": "M5 5h14v14H5zM9 9h6v6H9zM8 2v3m8-3v3M8 19v3m8-3v3M2 8h3m-3 8h3M19 8h3m-3 8h3", "download": "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4", "importfile": "M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4", "plus": "M5 12h14M12 5v14", "trash": "M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7", "edit": "M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z", "link": "M8 9h8v6H8zM2 6h4v3H2zM18 15h4v3h-4zM6 8l2 2m8 4 2 2", "shield": "M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6", "tune": "M3 6h10m4 0h4M3 18h4m4 0h10M13 3h4v6h-4zM7 15h4v6H7z", "file": "M5 3h10l4 4v14H5zM14 3v5h5m-10 5h6m-6 4h6", "reset": "M3 4v6h6M3 10a9 9 0 1 1 2 8", "log": "M4 6l5 5-5 5m8 1h8"};
+function glyph(n){return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[n]+'"/></svg>'}
+
+function showLinks(){
+ const tray=$('#tray');tray.hidden=!tray.hidden;
+ if(!tray.hidden)window.scrollTo(0,0)
+}
+function toggleLink(){act(st.keyboard?.connected?'/api/disconnect':'/api/connect')}
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{
+ const k=b.dataset.key;
+ if(k==='hold:pause:1500'||k==='pause')psKey(k!=='pause');else key(k)
+});
+function openTab(n){
+ $('#tray').hidden=true;
+ document.querySelectorAll('nav button').forEach(el=>{
+  const selected=el.dataset.t===n;el.classList.toggle('on',selected);
+  if(selected)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')
+ });
+ document.querySelectorAll('main>section').forEach(el=>el.classList.toggle('on',el.id===n));
+ if(n==='settings'&&!draft)loadSettings();
+ if(n==='logtab')logPoll();
+
+ if(n==='macros'||n==='control')loadMacros();
+ window.scrollTo(0,0)
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>openTab(b.dataset.t));
+function pill(id,cls,txt){const e=$(id);e.className=({ok:'good',warn:'pending',bad:'missing'})[cls]||'';e.textContent=txt}
+async function poll(){try{st=await api('/api/status');showAct();markRunning();
+ pill('#pStatus',st.last_error?'warn':'ok',st.status);
+ const k=st.keyboard;pill('#pKb',k.connected?'ok':(k.paired?'':'bad'),k.pairing?'pairing…':k.connected?'keyboard connected':k.paired?'keyboard idle':'keyboard not paired');
+ pill('#pPs',st.console=='on'?'ok':st.console=='standby'?'warn':'','console '+(st.console=='unknown'?'?':st.console));
+ const jb=$('#pJb');if(st.jailbroken===null){jb.hidden=true}else{jb.hidden=false;pill('#pJb',st.jailbroken?'ok':'',st.jailbroken?'jailbroken':'not jailbroken')}
+ pill('#pMq',st.mqtt?'ok':'','MQTT '+(st.mqtt?'on':'off'));
+ $('#lastErr').textContent=(st.info?st.info+'  ·  ':'')+(st.last_error?'Last error: '+st.last_error:'')+(st.last_wake?'  ·  Last wake: '+st.last_wake:'');
+  const on=st.console==='on';
+ $('#powerState').textContent=({on:'On',off:'Off',standby:'Rest mode'})[st.console]||'Unknown';
+ document.documentElement.style.setProperty('--lamp',on?'#54e4af':st.console==='standby'?'#ffb34e':'#91a3bc');
+ $('#wake').disabled=on;
+ $('#wake').innerHTML=glyph(on?'check':'power')+(on?'Powered on':'Wake console');
+ $('#feedback').textContent=k.connected?'Connected':k.pairing?'Pairing…':k.paired?'Idle':'Not paired';
+ $('#pairState').textContent=$('#feedback').textContent;
+ $('#link').textContent=$('#trayLink').textContent=k.connected?'Disconnect':'Connect';
+ $('#devName').textContent=st.name;
+ $('#fwVersion').textContent=st.version;
+ $('#deviceState').textContent=st.wifi.setup_mode?'Setup':'Online';
+ $('#ssidName').textContent=st.wifi.setup_mode?'Setup AP'+(st.wifi.ssid?' '+st.wifi.ssid:''):st.wifi.ssid||'—';
+ if(!st.wifi.setup_mode)$('#wSsid').placeholder=st.wifi.ssid||'';
+ $('#ip').textContent=st.wifi.ip;
+ $('#ver').textContent='v'+st.version;
+ $('#info').textContent=st.name+' '+st.version+' · IP '+st.wifi.ip+' · RSSI '+st.wifi.rssi+' dBm · host '+(k.host||'-')+' · up '+st.uptime_s+' s · heap '+st.free_heap;
+}catch(e){pill('#pStatus','bad','offline');$('#deviceState').textContent='Offline';if(Date.now()-expectRestart<30000)setAct('run','Device restarting to turn the console on...')}
+ const busy=st.status&&st.status!='idle';schedule(busy||Date.now()-lastAction<30000?1000:2500)}
+poll();setTimeout(()=>loadMacros(),300);
+
+/* ---------------- macros ---------------- */
+let lists={a:[],b:[]},recTarget=null,rawDirty=false;
+const MARK=/(?:^|[,;\n])\s*jailbroken:\s*(?=[,;\n]|$)/i;
+function opts(q){const o={wake:false,skipjb:false,ifjb:''};let r=(q||'');for(;;){let m=r.match(/^[\s,;]*(wake|skipjb)\s*(?:[,;\n]|$)/i);if(m){o[m[1].toLowerCase()]=true;r=r.slice(m[0].length);continue}m=r.match(/^[\s,;]*ifjb:([a-z0-9_-]{1,15})\s*(?:[,;\n]|$)/i);if(m){o.ifjb=m[1].toLowerCase();r=r.slice(m[0].length);continue}break}
+ r=r.replace(/^[\s,;]+/,'');const mm=r.match(MARK);if(mm){o.a=r.slice(0,mm.index);o.b=r.slice(mm.index+mm[0].length).replace(/^[\s,;]+/,'');o.hasB=true}else{o.a=r;o.b='';o.hasB=false}
+ o.mode=o.hasB?(o.b.trim()?'alt':'skip'):o.ifjb?'alt':o.skipjb?'skip':'run';if(!o.hasB&&o.ifjb)o.b='macro:'+o.ifjb;return o}
+let runName='';
+function markRunning(){
+ const busy=(st.status&&st.status!=='idle')||st.keyboard?.busy,a=st.activity||'';
+ const m=a.match(/^Running: (.*?)(?: \(jailbroken steps\))?$/)||a.match(/^Turning the console on \(([^)]*)\)/)||a.match(/^([a-z0-9_-]{1,15}): (?:waiting for the console|console is on)/);
+ if(!busy)runName='';else if(m)runName=Object.hasOwn(macros,m[1])?m[1]:'';
+ document.querySelectorAll('#quick .launch').forEach(b=>{const on=b.dataset.name===runName;b.classList.toggle('running',on);b.toggleAttribute('aria-busy',on)})
+}
+function runMacro(n){act("/api/macros/"+n,"x",n)}
+const accents=[['login','#8ebaff','#243759'],['media','#b99bff','#342b53'],['gamepad','#5edec0','#193e3e'],['play','#ffbc82','#482f25']];
+async function loadMacros(){
+ try{macros=await api('/api/macros')}catch(e){toast(e.message,1);return}
+ const quick=[],rows=[];
+ for(const [name,q] of Object.entries(macros).sort()){
+  const [g,ink,shade]=accents[({login:0,media:1,games:2})[name]??3]||accents[3];
+  const style='style="--ink:'+ink+';--shade:'+shade+'"',pic='<span class="glyph">'+glyph(g)+'</span>',title=esc(name[0].toUpperCase()+name.slice(1));
+  const o=opts(q),a=parse(o.a),total=a.reduce((n,x)=>n+x.wait,0);
+  quick.push(`<button class="launch" data-name="${name}" ${style} onclick="runMacro('${name}')">${pic}<span class="title">${title}</span>${glyph('play')}</button>`);
+  rows.push(`<div class="macroLine" ${style}>${pic}<div class="desc"><b>${title}</b> ${o.wake?'<span class="tag">Wake</span>':''}<small>${a.length} step${a.length===1?'':'s'}${total?' · '+duration(total)+' s wait':''}${o.mode==='alt'?' · Alternative':o.mode==='skip'?' · Conditional':''}</small></div><div class="actions"><button class="primary" onclick="runMacro('${name}')">${glyph('play')} Run</button><button onclick="editMacro('${name}')">${glyph('edit')} Edit</button><button onclick="shareMacro('${name}')">${glyph('download')} Share</button></div></div>`)
+ }
+ $('#quick').innerHTML=quick.join('')||'<button onclick="openTab(\'macros\');newMacro()">Add macro</button>';
+ $('#mlist').innerHTML=rows.join('')||'<p class="footnote">No macros saved.</p>';markRunning();loadDeleted()
+}
+function parse(seq){const out=[];for(let t of (seq||'').split(/[,;\n]/)){t=t.trim();if(!t)continue;
+ const m=t.match(/^(?:wait|delay):(\d+)$/i)||t.match(/^(\d+)ms$/i);
+ if(m){if(out.length)out[out.length-1].wait+=+m[1];else out.push({key:'',wait:+m[1]})}else out.push({key:t,wait:0})}return out}
+function serialize(a){const o=[];for(const s of a){if(s.key.trim())o.push(s.key.trim());let w=Math.min(12000000,Math.round(+s.wait||0));while(w>0){const c=Math.min(w,120000);o.push('wait:'+c);w-=c}}return o.join(', ')}
+const paths={
+ up:'M12 20V4m-7 7 7-7 7 7',down:'M12 4v16m-7-7 7 7 7-7',left:'M20 12H4m7-7-7 7 7 7',right:'M4 12h16m-7-7 7 7-7 7',
+ enter:'M20 5v10H4m5-5-5 5 5 5',esc:'M4 10h10a6 6 0 0 1 6 6v2M10 4l-6 6 6 6',home:'M3 11l9-8 9 8v10h-6v-8H9v8H3Z',
+ pause:'M7 6h10q3 0 4 5l1 5q0 5-5 0l-1-1H8l-1 1q-5 5-5 0l1-5q1-5 4-5Zm0 3v4m-2-2h4m6 1h.2M18 10h.2',key:'M2 5h20v14H2zM6 10h1m4 0h1m4 0h1M8 15h8',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+ pen:'M4 16 16 4l4 4L8 20H4zM13 7l4 4',close:'M6 6l12 12M6 18 18 6',check:'m4 12 5 5L20 6',
+ grip:'M8 5h.2M8 12h.2M8 19h.2M15 5h.2M15 12h.2M15 19h.2',chev:'m6 9 6 6 6-6',
+ plus:'M4 12h16M12 4v16',copy:'M8 8h12v13H8zM4 16H3V3h12v1',trash:'M3 6h18M9 3h6M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ play:'M6 3l14 9-14 9z',tune:'M3 7h6m4 0h8M3 17h10m4 0h4M9 4h4v6H9zM13 14h4v6h-4z'
+};
+function icon(k){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(Object.hasOwn(paths,k)?paths[k]:paths.key)+'"/></svg>'}
+let unit='s',active=null,working=false,baseline='',advancedSteps=false;
+function snapshot(){return JSON.stringify([$('#mName').value,buildSeq()])}
+function dirty(){return rawDirty||snapshot()!==baseline||!!$('#editor [aria-invalid=true]')||!!$('#editor [data-edited]')}
+function syncText(){if(!rawDirty)toRaw()}
+function recordMode(on){
+ document.querySelectorAll('#editor input[name=jbmode],#editor .advancedSteps,#editor #raw,#editor #advanced button,#editor .foot button,#editor .top button').forEach(el=>el.disabled=on);
+ for(const id of ['#listA','#listB','#scalea','#scaleb'])$(id).inert=on;
+ $('#condition').ontoggle=()=>{if(recTarget==='b')$('#condition').open=true};
+}
+
+const keys=['up','down','left','right','enter','esc','backspace','tab','space','waitjb:15000',''];
+const psChoices=[
+ {token:'hold:pause:1500',name:'PS · Home',icon:'home'},
+ {token:'pause',name:'PS · Control Center',icon:'pause'}
+];
+function psChoice(press){
+ if(!press||!/^(pause|break)$/i.test(press.key))return null;
+ return press.ms===1500?psChoices[0]:press.ms===0?psChoices[1]:null;
+}
+function keyText(k){if(/^(pause|break)$/i.test(k))return 'PS';if(/^home$/i.test(k))return 'Keyboard Home';const j=/^waitjb:(\d+)$/i.exec(k||'');if(j)return 'Wait for jailbreak';return k?k[0].toUpperCase()+k.slice(1):'Wait only'}
+function keyIcon(k){k=k.toLowerCase();if(k==='break'||k==='pause')return 'pause';if(k==='home')return 'key';return !k||/^waitjb:/i.test(k)?'clock':keys.includes(k.split('*')[0])?k.split('*')[0]:'key'}
+function duration(n){return String(n/1000)}
+function stepTitle(k){return k.toLowerCase().startsWith('text:')?'Text':keyText(k).replace(/\*(\d+)$/,' × $1')}
+// Keep the firmware token intact until the user actually edits a hold.
+function keyPress(token){
+ const m=/^hold:([a-z0-9+]+):(\d+)$/i.exec(token);
+ if(m&&+m[2]>=1&&+m[2]<=10000)return {key:m[1],ms:+m[2]};
+ if(/^[a-z0-9]+(?:\+[a-z0-9]+)*$/i.test(token)&&!/^(wake|skipjb|\d+ms)$/i.test(token))return {key:token,ms:0};
+ return null;
+}
+function pressToken(key,ms){return ms?'hold:'+key+':'+ms:key}
+function actionLabel(token){
+ const limit=/^waitjb:(\d+)$/i.exec(token);
+ if(limit){
+  const time='Timeout '+duration(+limit[1])+' s';
+  return {held:true,title:'Wait for jailbreak · '+time,html:icon('clock')+'<span class="timeoutLabel"><b>Wait for jailbreak</b><small>'+time+'</small></span>'+icon('chev')};
+ }
+ const press=keyPress(token),ps=psChoice(press);
+ if(ps)return {ps:true,title:ps.name,html:icon(ps.icon)+'<span>'+ps.name+'</span>'+icon('chev')};
+ const key=press?.key??token,title=stepTitle(key),held=!!press?.ms;
+ const time=held?duration(press.ms)+' s':'';
+ const name=held?'<b>'+esc(title)+'</b><small>'+time+'</small>':esc(title);
+ return {held,title:title+(held?' · '+time:''),html:icon(keyIcon(key))+'<span>'+name+'</span>'+icon('chev')};
+}
+function btn(label,action,glyph,cls='flat',disabled=false){return '<button class="'+cls+'" '+(disabled?'disabled ':'')+'type="button" aria-label="'+label+'" title="'+label+'" onclick="'+action+'">'+icon(glyph)+'</button>'}
+function setupSheet(l,id,title){
+ $(id).innerHTML=`<div class="stepHead"><h3>${title}</h3>
+ <label class="toggle"><input class="advancedSteps" type="checkbox" onchange="setAdvancedSteps(this)" role="switch">Advanced</label>
+ <div class="unit" aria-label="Time unit"><button data-unit="s" onclick="setUnit('s')">s</button><button data-unit="ms" onclick="setUnit('ms')">ms</button></div></div>
+ <div class="sum" id="sum${l}"></div>
+ <div class="track columns"><span></span><span>Action</span><span class="waitHeading"></span></div>
+ <div id="list${l.toUpperCase()}"></div>
+ <div class="flex foot"><button class="add" onclick="addStep('${l}')">${icon('plus')}Step</button>
+ <button class="record" onclick="recStart('${l}')">Record</button><button onclick="testList('${l}')">${icon('play')}Test</button>
+ <div class="grow"></div>${btn('Adjust all waits',"toggleScale('"+l+"')",'tune')}</div>
+ <div hidden class="flex tb" id="scale${l}"><span class="note">All waits</span><button onclick="scaleWaits('${l}',0.9)">−10%</button><button onclick="scaleWaits('${l}',1.1)">+10%</button></div>`;
+}
+setupSheet('a','#mainSteps','Steps');setupSheet('b','#altBox','Alternative steps');
+document.querySelectorAll('#editor [data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon)));
+function toggleScale(l){const e=$('#scale'+l);e.hidden=!e.hidden}
+function summary(l){
+ const a=lists[l],t=a.reduce((n,x)=>n+x.wait,0);
+ $('#sum'+l).textContent=a.length+' step'+(a.length===1?'':'s')+' · '+duration(t)+' s total wait';
+}
+function setAdvancedSteps(input){
+ if(!validFields()){input.checked=advancedSteps;return}
+ advancedSteps=input.checked;
+ document.querySelectorAll('.advancedSteps').forEach(el=>el.checked=advancedSteps);
+ render('a');render('b');
+}
+function setUnit(u){
+ if(!validFields())return;
+ unit=u;
+ document.querySelectorAll('#editor [data-unit]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.unit===u)));
+ document.querySelectorAll('.waitHeading').forEach(e=>e.textContent='Wait after ('+u+')');
+ render('a');render('b');
+}
+function validFields(){
+ const bad=$('#editor [aria-invalid=true]');
+ const custom=$('#editor [data-edited]');
+ if((custom||bad)?.closest('#altBox')){
+  $('#condition').open=true;
+  if(mode()!=='alt')return toast('Select alternative steps to finish your edit',1);
+ }
+ if(custom){custom.focus();toast('Apply your custom action first',1);return false}
+ if(!bad)return true;
+ bad.focus();toast(bad.classList.contains('holdVal')?holdRange():'Enter a valid wait in '+unit,1);return false;
+}
+function readTime(value){
+ const val=value.trim().replace(',','.');
+ if(!(unit==='s'?/^(?:\d+(?:\.\d{0,3})?|\.\d{1,3})$/:/^\d+$/).test(val))return NaN;
+ return Math.round(Number(val)*(unit==='s'?1000:1));
+}
+function waitField(el,l,i){
+ const ms=readTime(el.value),ok=ms<=12000000;
+ el.setAttribute('aria-invalid',String(!ok));
+ if(ok){lists[l][i].wait=ms;summary(l);refreshPresets(l,i);syncText()}
+}
+function refreshPresets(l,i){
+ const row=$('#step-'+l+i);
+ row.querySelectorAll('[data-ms]').forEach(b=>b.classList.toggle('chosen',+b.dataset.ms===lists[l][i].wait));
+}
+function putWait(l,i,v){
+ const n=lists[l][i],field=$('#step-'+l+i+' input.timeVal');
+ n.wait=Math.max(0,Math.min(12000000,v));field.value=unit==='s'?duration(n.wait):n.wait;
+ field.removeAttribute('aria-invalid');summary(l);refreshPresets(l,i);syncText();
+}
+function holdRange(){return unit==='s'?'Hold for 0.001–10 s or choose Short':'Hold for 1–10000 ms or choose Short'}
+function holdTools(press,arg){
+ if(!press)return '';
+ const ms=press.ms,value=ms?(unit==='s'?duration(ms):ms):'';
+ return `<div class="tools pressTools" role="group" aria-label="Hold key">
+ <label class="holdLabel">Hold key<input class="holdVal" inputmode="decimal" aria-label="Custom hold duration (${unit})" placeholder="Custom" value="${value}" onfocus="this.select()" oninput="putHold(${arg},readTime(this.value),true)" onkeydown="if(event.key==='Enter')this.blur()">${unit}</label>
+ ${[0,500,1000,1500,2000].map(t=>`<button data-hold="${t}" class="${ms===t?'chosen':''}" aria-pressed="${ms===t}" onclick="putHold(${arg},${t})">${t?duration(t)+' s':'Short'}</button>`).join('')}
+ <span class="holdError" role="alert" hidden>${holdRange()}</span></div>`;
+}
+function putHold(l,i,ms,typed=false){
+ const step=lists[l][i],row=$('#step-'+l+i),field=row.querySelector('.holdVal');
+ const custom=row.querySelector('[name=custom]');
+ if(custom?.hasAttribute('data-edited')){
+  field.value=field.defaultValue;custom.focus();return toast('Apply your custom action first',1);
+ }
+ const ok=ms>=(typed?1:0)&&ms<=10000;
+ field.setAttribute('aria-invalid',String(!ok));
+ row.querySelector('.holdError').hidden=ok;
+ if(!ok)return;
+ if(!typed)field.value=ms?(unit==='s'?duration(ms):ms):'';
+ field.defaultValue=field.value;
+ step.key=pressToken(keyPress(step.key).key,ms);
+ if(custom){
+  custom.value=custom.defaultValue=step.key;
+  const preset=psChoice(keyPress(step.key));
+  row.querySelectorAll('.psChoices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(preset===psChoices[j])));
+ }
+ const pick=row.querySelector('.pick'),label=actionLabel(step.key);
+ pick.innerHTML=label.html;pick.classList.toggle('held',!!label.held);pick.classList.toggle('psAction',!!label.ps);
+ pick.setAttribute('aria-label','Action '+(i+1)+': '+label.title);
+ row.querySelectorAll('[data-hold]').forEach(b=>{
+  const selected=+b.dataset.hold===ms;
+  b.classList.toggle('chosen',selected);b.setAttribute('aria-pressed',String(selected));
+ });
+ syncText();
+}
+function picker(l,i){
+ const k=lists[l][i].key,preset=psChoice(keyPress(k));
+ return `<div class="choose">
+ <div class="psChoices">${psChoices.map(ps=>`<button aria-pressed="${ps===preset}" onclick="choose('${l}',${i},'${ps.token}')">${icon(ps.icon)}${ps.name}</button>`).join('')}</div>
+ <div class="keys">${keys.map(t=>`<button class="${t.startsWith('waitjb:')?'longKey':''}" onclick="choose('${l}',${i},'${t}',true)">${keyText(t)}</button>`).join('')}</div>
+ ${advancedSteps?`<form class="flex" onsubmit="event.preventDefault();choose('${l}',${i},this.elements.custom.value.trim())">
+ <input name="custom" oninput="this.toggleAttribute('data-edited',this.value!==this.defaultValue)" onkeydown="if(event.key==='Escape'){this.value=this.defaultValue;this.removeAttribute('data-edited')}" aria-label="Custom action" placeholder="Custom, e.g. right*3" value="${esc(k)}" required><button class="primary">Apply</button></form>`:''}</div>`;
+}
+function stepTools(l,i){
+ const arg="'"+l+"',"+i,step=lists[l][i];
+ return `${holdTools(keyPress(step.key),arg)}<div class="tools flex"><span class="note">Wait after</span>${[0,500,1000,2000,5000].map(t=>`<button data-ms="${t}" class="${step.wait===t?'chosen':''}" onclick="putWait(${arg},${t})">${duration(t)} s</button>`).join('')}
+ <div class="ops">${btn('Move up','mv('+arg+',-1)','up','flat',i===0)}${btn('Move down','mv('+arg+',1)','down','flat',i===lists[l].length-1)}${btn('Insert below','addStep('+arg+'+1)','plus')}${btn('Duplicate','duplicate('+arg+')','copy')}${btn('Remove step','removeStep('+arg+')','trash','flat danger')}</div></div>`
+}
+function render(l){
+ const a=lists[l],box=$('#list'+l.toUpperCase());
+ box.innerHTML=a.length?a.map((s,i)=>{
+ const arg="'"+l+"',"+i,label=actionLabel(s.key),selected=active?.l===l&&active.i===i;
+ return `<div class="step${selected?' active':''}" id="step-${l}${i}" role="group" aria-label="Step ${i+1}">
+ <div class="track">
+ <div class="grip" title="Drag to reorder" onpointerdown="startDrag(event,${arg})">${icon('grip')}${String(i+1).padStart(2,'0')}</div>
+ <button class="pick${label.ps?' psAction':label.held?' held':''}" aria-label="Action ${i+1}: ${esc(label.title)}" aria-expanded="${selected}" onclick="panel(${arg})">${label.html}</button>
+ <div class="time"><button aria-label="Subtract 100 ms" onclick="putWait(${arg},lists.${l}[${i}].wait-100)">−</button>
+ <input class="timeVal" inputmode="decimal" aria-label="Wait after step ${i+1} (${unit})" value="${unit==='s'?duration(s.wait):s.wait}" onfocus="this.select()" oninput="waitField(this,${arg})" onblur="if(this.value.trim()==='')putWait(${arg},0)" onkeydown="if(event.key==='Enter')this.blur()">
+ <span>${unit}</span><button aria-label="Add 100 ms" onclick="putWait(${arg},lists.${l}[${i}].wait+100)">+</button></div>
+ </div>
+ ${selected?picker(l,i):''}
+ ${advancedSteps?stepTools(l,i):''}</div>`
+ }).join(''):'<p class="note">Add a step or record keys to begin.</p>';
+ summary(l);syncText();
+}
+function panel(l,i){
+ if(!validFields())return;
+ const prev=active;active=prev?.l===l&&prev.i===i?null:{l,i};
+ if(prev&&prev.l!==l)render(prev.l);
+ render(l);
+ if(active)$('#step-'+l+i+' .choose').scrollIntoView({block:'nearest'});
+}
+function choose(l,i,k,fromPicker=false){
+ const field=$('#step-'+l+i+' [name=custom]');
+ if(field?.hasAttribute('data-edited')&&k!==field.value.trim()&&!confirm('Discard custom action?'))return;
+ const bad=$('#editor [aria-invalid=true]');
+ if(bad){bad.focus();return toast(bad.classList.contains('holdVal')?holdRange():'Enter a valid wait in '+unit,1)}
+ const current=lists[l][i].key,prev=keyPress(current);
+ if(fromPicker&&k.startsWith('waitjb:')&&/^waitjb:\d+$/i.test(current))k=current;
+ if(fromPicker&&prev?.ms&&!psChoice(prev)&&keyPress(k)&&(advancedSteps||prev.key===k))k=pressToken(k,prev.ms);
+ lists[l][i].key=k;active=null;render(l);
+}
+function mv(l,i,d){
+ const a=lists[l],j=i+d;if(j<0||j>=a.length||!validFields())return;
+ a.splice(j,0,...a.splice(i,1));showStep(l,j);
+}
+function showStep(l,i){
+ if(active?.l===l)active=null;
+ render(l);$('#step-'+l+i).scrollIntoView({block:'nearest'});
+}
+function duplicate(l,i){if(!validFields())return;lists[l].splice(i+1,0,{...lists[l][i]});showStep(l,i+1)}
+function removeStep(l,i){if(!validFields())return;lists[l].splice(i,1);if(active?.l===l)active=null;render(l)}
+function addStep(l,i=lists[l].length){if(!validFields())return;lists[l].splice(i,0,{key:'',wait:0});if(active?.l===l)active=null;panel(l,i)}
+function scaleWaits(l,f){if(!validFields())return;lists[l].forEach(s=>s.wait=Math.min(12000000,Math.round(s.wait*f)));render(l)}
+function startDrag(e,l,i){
+ if(e.button!==0||!validFields())return;
+ const g=e.currentTarget,box=g.closest('.step'),rows=[...box.parentElement.children];
+ g.setPointerCapture(e.pointerId);box.classList.add('moving');
+ let j=i;
+ g.onpointermove=ev=>{
+  const y=ev.clientY;
+  if(y<90||y>innerHeight-35)window.scrollBy(0,y<90?-24:24);
+  rows[j].classList.remove('target');
+  j=rows.findIndex(r=>r.getBoundingClientRect().bottom>=y);if(j<0)j=rows.length-1;
+  rows[j].classList.add('target');
+ };
+ g.onpointerup=g.onpointercancel=ev=>{
+  g.onpointermove=g.onpointerup=g.onpointercancel=null;
+  box.classList.remove('moving');rows[j].classList.remove('target');
+  if(ev.type==='pointerup'&&j!==i)mv(l,i,j-i);
+ }
+}
+function renameMacro(){const e=$('#mName');e.hidden=false;e.previousElementSibling.style.display='none';e.focus();e.select()}
+function showTitle(name){
+ $('#edTitle').textContent=name;$('#mName').hidden=true;$('#mName').previousElementSibling.style.display='';
+ $('#editState').textContent=name?'Edit macro':'New macro';if(!name)renameMacro()
+}
+setUnit('s');
+function mode(){const r=document.querySelector('input[name=jbmode]:checked');return r?r.value:'run'}
+function jbMode(){syncText();$('#altBox').style.display=mode()=='alt'?'block':'none';$('#conditionText').textContent=({run:'Same steps',alt:'Alternative steps',skip:'Skip'})[mode()]}
+function buildSeq(){let q=($('#mWake').checked?'wake, ':'')+serialize(lists.a);const m=mode();
+ if(m=='skip')q+=(q.trim()?', ':'')+'jailbroken:';if(m=='alt')q+=(q.trim()?', ':'')+'jailbroken:, '+serialize(lists.b);return q}
+function load(seq){active=null;const o=opts(seq);$('#mWake').checked=o.wake;lists.a=parse(o.a);lists.b=parse(o.b);
+ document.querySelectorAll('input[name=jbmode]').forEach(r=>r.checked=r.value==o.mode);jbMode();render('a');render('b');toRaw()}
+function toRaw(){$('#raw').value=buildSeq();rawDirty=false}
+function fromRaw(){if(!validFields())return;load($('#raw').value);toast('Applied')}
+function openEditor(name,seq){
+ if(working||recTarget)return toast('Finish the current operation first',1);
+ editing=name;checkPrevious(name);$('#mName').value=name||'';$('#edDel').style.display=name?'':'none';
+ $('#condition').open=$('#advanced').open=false;
+ $('#scalea').hidden=$('#scaleb').hidden=true;
+ load(seq||'');$('#editor').style.display='block';$('#macros>.card').hidden=true;
+ showTitle(name);baseline=snapshot();window.scrollTo(0,0);
+ if(!name)$('#mName').focus({preventScroll:true});
+}
+function newMacro(){openEditor('','')}
+function editMacro(n){openEditor(n,macros[n]||'')}
+function closeEditor(force=false){
+ if(working||recTarget)return toast('Finish the current operation first',1);
+ if(!force&&dirty()&&!confirm('Discard unsaved changes?'))return;
+ $('#editor').style.display='none';$('#macros>.card').hidden=false;editing=null;
+ window.scrollTo(0,0)
+}
+function lockEditor(flag){working=flag;$('#editor').inert=flag}
+async function saveMacro(){
+ if(working||recTarget)return toast('Finish the current operation first',1);
+ if(!validFields())return;
+ if(rawDirty){$('#advanced').open=true;$('#raw').focus();return toast('Apply or reload the text before saving',1)}
+ const name=$('#mName').value.trim().toLowerCase(),seq=buildSeq(),source=editing;
+ if(!/^[a-z0-9_-]{1,15}$/.test(name)){renameMacro();return toast('Name: a-z 0-9 _ - , max 15',1)}
+ if([...lists.a,...(mode()==='alt'?lists.b:[])].some(x=>!x.key.trim()&&!x.wait))return toast('Choose a key or enter a wait for each step',1);
+ if(!serialize(lists.a))return toast('Add a step or a pause first',1);
+ if(mode()==='alt'&&!serialize(lists.b))return toast('Add alternative steps or select Do nothing',1);
+ if(new TextEncoder().encode(seq).length>=1024)return toast('Sequence exceeds 1023 bytes',1);
+ if(name!==source&&macros[name]!==undefined&&!confirm('Replace macro "'+name+'"?'))return;
+ lockEditor(true);
+ try{
+  await api('/api/macros/'+name+'?save=1',{method:'POST',body:seq});
+  editing=name;$('#mName').value=name;showTitle(name);$('#edDel').style.display='';toRaw();baseline=snapshot();
+  if(source&&source!==name){
+   try{await api('/api/macros/'+source+'?delete=1',{method:'POST',body:'x'})}
+   catch(e){return toast('Saved '+name+' but could not delete '+source,1)}
+  }
+  toast('Saved');checkPrevious(name)
+ }catch(e){toast(e.message,1)}finally{await loadMacros();lockEditor(false)}
+}
+function testList(l){if(!validFields()||recTarget)return;if(rawDirty)return toast('Apply your text changes first',1);const q=serialize(lists[l]);if(!q)return toast('No steps',1);act('/api/sequence',q)}
+async function delMacro(n,fromEditor){if(recTarget||working)return;if(!n||!confirm('Delete macro "'+n+'"?'))return;try{await api('/api/macros/'+n+'?delete=1',{method:'POST',body:'x'});if(fromEditor)closeEditor(true);loadMacros()}catch(e){toast(e.message,1)}}
+async function recStart(l){if(!validFields())return;if(working||recTarget||rawDirty)return toast('Finish current edits or recording first',1);lockEditor(true);try{await api('/api/record/start',{method:'POST',body:'x'});recTarget=l;recordMode(true);
+ $('#recTitle').textContent=l==='a'?'Recording steps':'Recording alternative steps';$('#'+(l==='a'?'mainSteps':'altBox')).append($('#recBox'));$('#recBox').style.display='block';$('#recBox').scrollIntoView({behavior:'smooth',block:'center'});poll()}catch(e){toast(e.message,1)}finally{lockEditor(false)}}
+async function recStop(){if(working||!recTarget)return;const l=recTarget;lockEditor(true);
+ try{const j=await api('/api/record/stop',{method:'POST',body:'x'});recTarget=null;recordMode(false);$('#recBox').style.display='none';const add=parse(j.sequence||'');
+  if(!add.length){toast('Nothing recorded',1)}else{if(active?.l===l)active=null;lists[l]=lists[l].filter(s=>s.key.trim()||+s.wait).concat(add);render(l);toRaw();toast(add.length+' steps added')}poll()}catch(e){toast(e.message,1)}finally{lockEditor(false)}}
+
+/* ---------------- share / import / previous ---------------- */
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+async function shareMacro(n){try{const r=await fetch('/api/macros/'+n+'?export=1');if(!r.ok)throw new Error('export failed');const t=await r.text();download('ps5-remote-macro-'+n+'.json',t);
+ try{await navigator.clipboard.writeText(t);toast('Downloaded and copied to the clipboard')}catch(e){toast('Downloaded')}}catch(e){toast(e.message,1)}}
+async function importMacro(inp){const f=inp.files[0];inp.value='';if(!f)return;try{const t=await f.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('not a JSON file')}
+ let name=j.name||'';if(j.format=='ps5-remote-macro'){name=prompt('Save the macro as:',name);if(!name)return;name=name.trim().toLowerCase();
+  if(macros[name]!==undefined&&!confirm('A macro named "'+name+'" already exists. Replace it?'))return}
+ const r=await api('/api/restore?mode=merge'+(j.format=='ps5-remote-macro'?'&name='+encodeURIComponent(name):''),{method:'POST',body:t});
+ toast(r.macros_imported.length?'Imported: '+r.macros_imported.join(', '):'Nothing imported: '+(r.macros_skipped[0]||''),!r.macros_imported.length);loadMacros()}catch(e){toast(e.message,1)}}
+async function checkPrevious(n){$('#edPrev').style.display='none';if(!n)return;try{const r=await fetch('/api/macros/'+n+'?previous=1');if(r.ok&&editing===n)$('#edPrev').style.display=''}catch(e){}}
+async function loadPrevious(){if(!editing||recTarget||working)return;if(dirty()&&!confirm('Discard changes and load previous version?'))return;lockEditor(true);try{const j=await api('/api/macros/'+editing+'?previous=1');load(j.sequence);toast('Previous version loaded - click Save to keep it')}catch(e){toast(e.message,1)}finally{lockEditor(false)}}
+async function loadDeleted(){try{const prev=await api('/api/macros?previous=1');const gone=Object.keys(prev).filter(n=>macros[n]===undefined).sort();
+ $('#deleted').innerHTML=gone.length?'Deleted macros you can restore: '+gone.map(n=>`<a href="#" onclick="restoreDeleted('${n}');return false">${esc(n)}</a>`).join(', '):''}catch(e){}}
+async function restoreDeleted(n){try{const j=await api('/api/macros/'+n+'?previous=1');await api('/api/macros/'+n+'?save=1',{method:'POST',body:j.sequence});toast('Restored: '+n);loadMacros()}catch(e){toast(e.message,1)}}
+
+/* ---------------- backup / restore / reset ---------------- */
+async function backup(){const m=$('#bkMacros').checked,s=$('#bkSettings').checked;if(!m&&!s)return toast('Choose macros and/or settings',1);
+ try{const r=await fetch('/api/backup?macros='+(m?1:0)+'&settings='+(s?1:0));if(!r.ok)throw new Error('backup failed');
+  const d=new Date().toISOString().slice(0,10);download('ps5-remote-backup-'+d+'.json',await r.text());toast('Backup downloaded')}catch(e){toast(e.message,1)}}
+async function restore(){const f=$('#rsFile').files[0];if(!f)return toast('Choose a backup file',1);const mode=document.querySelector('input[name=rsMode]:checked').value;
+ if(mode=='replace'&&!confirm('Macros that are not in the file will be deleted. Continue?'))return;
+ try{const r=await api('/api/restore?mode='+mode,{method:'POST',body:await f.text()});
+  const parts=[r.macros_imported.length+' macros imported',r.settings_applied+' settings applied'];
+  if(r.macros_skipped.length)parts.push('skipped: '+r.macros_skipped.join('; '));if(r.settings_errors.length)parts.push('setting errors: '+r.settings_errors.join('; '));
+  $('#rsResult').textContent=parts.join(' · ');toast('Restored');loadMacros()}catch(e){toast(e.message,1)}}
+async function factoryReset(){if(prompt('Type RESET to delete all settings, macros and pairings')!=='RESET')return;
+ try{await api('/api/factory-reset',{method:'POST',body:'confirm=RESET&keep_wifi='+($('#frWifi').checked?1:0)});expectRestart=Date.now();
+  toast($('#frWifi').checked?'Reset - restarting':'Reset - join the PS5-Remote-XXXX Wi-Fi to set it up again')}catch(e){toast(e.message,1)}}
+
+
+let draft=false;
+const limits={boot_delay_s:[5,600],online_delay_s:[0,300],jb_port:[0,65535],boot_timeout_s:[30,900],press_ms:[20,2000],gap_ms:[0,10000],conn_delay_ms:[300,30000],idle_ms:[0,3600000],timing_scale:[25,400],connect_attempts:[1,30]};
+const fields=[
+ ['time','Keyboard timing','timing',[['timing_scale','Macro timing','%'],['press_ms','Key press','ms'],['gap_ms','Gap between keys','ms'],['conn_delay_ms','After connection','ms'],['idle_ms','Disconnect after idle (0 = stay)','ms'],['connect_attempts','Connect attempts']],'Macro timing scales the recorded waits only, not key press, gap or hold times. After connection: wait before the first key when the keyboard had to connect first - after rest mode the console needs a moment to leave the "Press the PS button" screen.'],
+ ['power','Turn on','turn',[['ps5_ip','Console IP address (recommended)'],['online_delay_s','Delay after console is online','s'],['boot_timeout_s','Boot timeout','s'],['boot_delay_s','Boot delay without IP','s'],['jb_port','Jailbreak check port (TCP, 0 = off)','',true]],'How long macros with "Turn on the console first" wait after turning the console on. With the console IP the ESP asks the console for its state (PlayStation discovery, UDP 9302; ping as fallback) and waits until it is on - at most the boot timeout - then the extra delay. Without the IP, a fixed boot delay is used. The IP also tells the ESP whether the console is off, in rest mode or on, and lets it check the jailbreak port.'],
+ ['gamepad','Wake','addresses',[['controller_mac','Controller Bluetooth address (paired controller)'],['console_mac','Console Bluetooth address']],'The wake needs the address of a controller paired with the console. Leave the console address blank to use the paired keyboard host.'],
+ ['link','Home Assistant','mqtt',[['mqtt_uri','MQTT broker URI','',true],['mqtt_prefix','Discovery prefix'],['mqtt_user','Username'],['mqtt_pass','Password','',true]],'Clear the broker URI to turn MQTT off.'],
+ ['shield','Device & access','access',[['hostname','Hostname (after restart)'],['bt_name','Bluetooth name (after restart)'],['ui_pass','Web UI password','',true]],'The Web UI password also protects the HTTP API (any user name). Leave it blank to disable login. MQTT is not affected.']
+];
+function renderFields(){
+ $('#groups').innerHTML=fields.map(([g,title,id,items,hint])=>`<details class="block" id="${id}" ${id==='timing'?'open':''}><summary>${glyph(g)}${title}<small id="meta-${id}"></small>${glyph('down')}</summary><div class="inside"><p>${hint}</p><div class="fields">${items.map(([name,label,u,wide])=>{
+ const l=limits[name],secret=name.endsWith('_pass');
+ const attrs=l?'type="number" step="1" required min="'+l[0]+'" max="'+l[1]+'"':secret?'type="password" placeholder="" autocomplete="new-password"':'type="text" maxlength="'+(name==='mqtt_uri'?95:name==='mqtt_user'?47:name.endsWith('mac')?17:name==='ps5_ip'?15:31)+'"';
+ return `<label class="${wide?'wide':''}">${label}<span class="inline"><input name="${name}" ${attrs}>${u?'<em>'+u+'</em>':''}</span></label>`
+ }).join('')}</div></div></details>`).join('');
+
+}
+function formChanged(){
+ $('#saveSettings').innerHTML=glyph('check')+(draft?'Save changes':'Save settings');
+ const get=k=>$('#sform').elements[k].value;
+ for(const [id,value] of Object.entries({timing:get('timing_scale')+'%',addresses:get('controller_mac')?'Configured':'Not set',turn:get('ps5_ip')||'Fixed delay',mqtt:get('mqtt_uri')?'MQTT on':'MQTT off',access:get('hostname')}))$('#meta-'+id).textContent=value;
+}
+$('#sform').oninput=()=>{draft=true;formChanged()};
+$('#sform').addEventListener('invalid',e=>e.target.closest('details').open=true,true);
+renderFields();
+/* ---------------- settings ---------------- */
+async function loadSettings(){try{const s=await api('/api/settings');
+  const f=$('#sform');for(const el of f.elements){if(!el.name)continue;if(el.name=='mqtt_pass'||el.name=='ui_pass'){el.value=s['has_'+el.name]?'********':'';continue}if(s[el.name]!==undefined)el.value=s[el.name]}draft=false;formChanged();$("#saveSettings").disabled=false;
+}catch(e){toast(e.message,1)}}
+async function applySettings(ev){ev.preventDefault();const body=new URLSearchParams(new FormData($('#sform'))).toString();
+ try{await api('/api/settings',{method:'POST',body,headers:{'Content-Type':'application/x-www-form-urlencoded'}});toast('Saved');loadSettings()}catch(e){toast(e.message,1)}}
+
+/* ---------------- log ---------------- */
+let paused=false;
+function pauseLog(){
+ paused=!paused;
+ $('#logPause').innerHTML=glyph(paused?'play':'pause')+(paused?'Resume':'Pause');
+ $('#logState').textContent=paused?'Paused':'Live';
+ if(!paused)logPoll()
+}
+let logPos=0,logText='';
+function logLine(l){const c=/^E \(/.test(l)?'e':/^W \(/.test(l)?'w':/^-----/.test(l)?'b':'';return c?`<span class="${c}">${esc(l)}</span>`:esc(l)}
+let logBusy=false;async function logPoll(){if(paused||logBusy)return;logBusy=true;
+ try{const r=await fetch('/api/log?since='+logPos,{cache:'no-store'});if(!r.ok||paused)return;const t=await r.text();const nx=+r.headers.get('X-Log-Next');
+  if(nx<logPos){logText='';$('#eventCount').textContent='';$('#log').innerHTML=''}
+  logPos=nx;if(!t)return;logText+=t;if(logText.length>60000)logText=logText.slice(-50000);
+  const el=$('#log');el.insertAdjacentHTML('beforeend',t.split('\n').map((l,i,a)=>i<a.length-1||l?logLine(l):'').join('\n'));
+  if(el.childNodes.length>4000)el.innerHTML=logText.split('\n').map(logLine).join('\n');
+  $('#eventCount').textContent=logText.split('\n').filter(Boolean).length+' lines';if($('#logFollow').checked)el.scrollTop=el.scrollHeight}catch(e){}finally{logBusy=false}}
+setInterval(()=>{if($('#logtab').classList.contains('on'))logPoll()},1500);
+async function logClear(){try{await api('/api/log/clear',{method:'POST',body:'x'});logText='';$('#eventCount').textContent='';$('#log').innerHTML=''}catch(e){toast(e.message,1)}}
+function logSave(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([logText],{type:'text/plain'}));a.download='ps5-remote-log.txt';a.click()}
+
+/* ---------------- device ---------------- */
+async function saveWifi(){const b=new URLSearchParams({ssid:$('#wSsid').value,password:$('#wPass').value}).toString();
+ try{await api('/api/wifi',{method:'POST',body:b});toast('Saved, restarting…')}catch(e){toast(e.message,1)}}
+async function ota(){const f=$('#fw').files[0];if(!f)return toast('Choose firmware.bin',1);toast('Uploading…');$('#update').disabled=true;$('#fwProgress').hidden=false;$('#fwProgress').removeAttribute('value');
+ try{await api('/api/ota',{method:'POST',body:f});toast('Updated, restarting…')}catch(e){toast(e.message,1)}finally{$('#update').disabled=false;$('#fwProgress').hidden=true}}
+</script>
+</body>
+</html>

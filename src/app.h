@@ -1,0 +1,190 @@
+/*
+ * PS5 Remote - shared declarations
+ *
+ * One original ESP32 that
+ *   1. wakes a PlayStation from fully off by briefly posing as its paired controller, and
+ *   2. acts as a Bluetooth Classic keyboard to navigate the system menu (macros).
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define FW_NAME     "ps5-remote"
+#define FW_VERSION  "1.0.0"
+
+#define MACRO_NAME_MAX   15     /* NVS key limit */
+#define SEQ_MAX_LEN      1024
+#define MAC_STR_LEN      18
+#define IP_STR_LEN       16
+
+/* ---------------------------------------------------------------- settings */
+
+typedef struct {
+    /* wake */
+    char     controller_mac[MAC_STR_LEN];   /* paired controller's Bluetooth address (spoofed for wake) */
+    char     console_mac[MAC_STR_LEN];      /* console Bluetooth address; empty = paired keyboard host */
+    /* remote start routine */
+    char     ps5_ip[IP_STR_LEN];            /* optional: wait for ping instead of a fixed boot delay */
+    char     start_macro[MACRO_NAME_MAX + 1];
+    uint16_t boot_delay_s;                  /* used when ps5_ip is empty */
+    uint16_t online_delay_s;                /* wait after the console is on */
+    uint16_t jb_port;                       /* TCP port open while jailbroken (0 = no check) */
+    uint16_t boot_timeout_s;                /* give up waiting for the console */
+    /* keyboard timing */
+    uint16_t press_ms;
+    uint16_t gap_ms;
+    uint16_t conn_delay_ms;                 /* wait after the keyboard has connected, before the first key */
+    uint32_t idle_ms;                       /* disconnect after this idle time, 0 = stay connected */
+    uint16_t timing_scale;                  /* percent, scales wait: steps in macros */
+    uint8_t  connect_attempts;
+    /* device */
+    char     hostname[32];
+    char     bt_name[32];
+    /* MQTT / Home Assistant */
+    char     mqtt_uri[96];
+    char     mqtt_user[48];
+    char     mqtt_pass[64];
+    char     ui_pass[33];                  /* web UI / HTTP API password (empty = no login) */
+    char     mqtt_prefix[32];               /* Home Assistant discovery prefix */
+} settings_t;
+
+extern settings_t g_cfg;
+
+void settings_load(void);
+bool settings_save(void);
+/* set one field by key from a string; validates. Does not save. */
+bool settings_set(const char *key, const char *value, char *err, size_t errlen);
+/* JSON object with all settings (secrets replaced by "has_..." flags) */
+int  settings_json(char *buf, size_t len);
+bool settings_get_str(const char *key, char *out, size_t len);
+bool parse_mac(const char *s, uint8_t out[6]);
+bool macro_name_valid(const char *n);
+
+/* ------------------------------------------------------------------ status */
+
+void app_set_status(const char *status);
+void app_set_error(const char *err);         /* "" clears */
+const char *app_status(void);
+const char *app_last_error(void);
+const char *app_last_wake(void);
+void app_set_last_wake(const char *result);
+void app_notify(void);                       /* state changed: push to MQTT */
+int  app_status_json(char *buf, size_t len);
+void app_set_selected_macro(const char *name);
+const char *app_selected_macro(void);
+
+/* ------------------------------------------------------------------- wake */
+
+typedef enum { WAKE_ONLY = 1, WAKE_THEN_MACRO = 2 } wake_action_t;
+
+/* store a wake request in RTC memory and restart; the wake runs on the next boot */
+bool wake_request(wake_action_t action, const char *macro, char *err, size_t errlen);
+/* called early in app_main: performs a pending wake. Returns true and fills
+   macro (may be "") when a remote-start routine should follow. */
+bool wake_boot_handler(char *macro, size_t macro_len, bool *then_macro);
+
+/* --------------------------------------------------------------- keyboard */
+
+typedef struct {
+    char     seq[SEQ_MAX_LEN];
+    uint16_t press_ms;
+    uint16_t gap_ms;
+    int32_t  idle_ms;      /* <0: setting, 0: stay connected */
+    uint8_t  attempts;     /* 0: setting */
+    bool     connect_only;
+    char     label[40];          /* shown in the activity line; empty = derived from seq */
+} kb_cmd_t;
+
+void kb_init(void);
+bool kb_enqueue(const kb_cmd_t *cmd, char *err, size_t errlen);
+void kb_cmd_defaults(kb_cmd_t *cmd);
+bool kb_validate(const char *seq, char *err, size_t errlen);
+void kb_pair_start(void);
+void kb_unpair(void);
+void kb_disconnect(void);
+bool kb_connected(void);
+bool kb_paired(const uint8_t **host);
+bool kb_busy(void);
+bool kb_pairing(void);
+int  kb_queue_len(void);
+uint32_t kb_sequences_done(void);
+const char *kb_protocol(void);
+void kb_record_start(void);
+/* stops recording; returns recorded sequence (static buffer) */
+const char *kb_record_stop(void);
+bool kb_recording(void);
+void kb_record_key(const char *token);
+
+/* ------------------------------------------------------------------ macros */
+
+char *macro_load(const char *name);          /* malloc'ed, caller frees */
+bool macro_save(const char *name, const char *seq);
+bool macro_delete(const char *name);
+/* fills names (comma separated) */
+int  macro_list(char *buf, size_t len);
+char *macro_load_previous(const char *name);     /* last version before a save/delete, or NULL */
+int  macro_list_previous(char *buf, size_t len);
+void kb_forget_all(void);                        /* remove every Bluetooth bond and the paired host */
+void factory_reset(bool keep_wifi);              /* erases settings, macros, pairing (and Wi-Fi), restarts */
+int  macro_count(void);
+
+/* ---------------------------------------------------------------- network */
+
+void net_init(void);
+bool net_connected(void);
+bool net_ap_mode(void);
+const char *net_ip(void);
+int  net_rssi(void);
+void net_ssid(char *out, size_t len);        /* station SSID, or the setup AP's in setup mode */
+bool net_ping(const char *ip, int count, int timeout_ms);
+int  ps5_online(void);                       /* -1 unknown/not configured, 0 off, 1 on */
+typedef enum { CONSOLE_UNKNOWN = -1, CONSOLE_OFF = 0, CONSOLE_STANDBY = 1, CONSOLE_ON = 2 } console_state_t;
+int  console_state(void);                    /* cached by the presence task */
+int  console_jailbroken(void);               /* cached: -1 unknown, 0 no, 1 yes */
+int  net_console_query(void);                /* live: discovery protocol, ping fallback */
+bool net_tcp_open(const char *ip, uint16_t port, int timeout_ms);
+const char *console_state_str(int s);
+const char *net_set_wifi(const char *ssid, const char *pass);   /* NULL = ok, else error text */
+bool net_wait_connected_ms(uint32_t ms);
+void net_wait_connected(void);
+
+/* -------------------------------------------------------------------- web */
+
+void web_start(void);
+
+/* ------------------------------------------------------- Home Assistant MQTT */
+
+void ha_mqtt_start(void);
+void ha_mqtt_restart(void);
+void ha_mqtt_publish_state(void);
+void ha_mqtt_publish_discovery(void);
+bool ha_mqtt_connected(void);
+
+/* ------------------------------------------------------------------ helpers */
+
+void json_escape(const char *src, char *dst, size_t n);
+void bda_to_str(const uint8_t *b, char *out, size_t n);
+void restart_later(uint32_t ms);
+bool remote_start(const char *macro, bool force, char *err, size_t errlen);
+#define OPT_WAKE    0x01   /* "wake":   turn the console on first */
+#define OPT_SKIPJB  0x02   /* "skipjb": skip the macro if already jailbroken */
+#define OPT_IFJB    0x04   /* "ifjb:<macro>": run that macro instead if already jailbroken */
+/* leading option steps of a sequence; ifjb (may be NULL) receives the ifjb macro name */
+unsigned seq_options(const char *seq, char *ifjb, size_t ifjblen);
+int jailbreak_check(void);                /* live: -1 unknown, 0 no, 1 yes */
+void app_set_info(const char *msg);
+/* one-line progress shown in the web UI and Home Assistant */
+void app_set_activity(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void log_init(void);
+size_t log_read(uint32_t since, char *out, size_t outlen, uint32_t *next);
+void log_clear(void);
+/* Call before running a stored macro. Returns 1 if a wake was started (the macro
+   runs after boot), 2 if the macro was skipped (already jailbroken), 0 if something
+   should run now - the sequence to enqueue is in run ("macro:<name>", or the
+   steps for an already jailbroken console), -1 on error (err filled). */
+int macro_begin(const char *name, char *run, size_t runlen, char *err, size_t errlen);
+/* steps after the "jailbroken:" marker; returns false if the macro has no marker */
+bool seq_jb_branch(const char *seq, char *out, size_t outlen);
+bool wake_now(bool force, char *err, size_t errlen);
