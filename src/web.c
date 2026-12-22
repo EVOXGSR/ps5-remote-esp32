@@ -55,6 +55,19 @@ static bool query_param(httpd_req_t *req, const char *key, char *out, size_t out
     return found;
 }
 
+/* Macro name from the query, lower case. False if it is given but too long or invalid:
+   a bad name must never be mistaken for "no name given". out is empty if not given. */
+static bool query_macro_name(httpd_req_t *req, const char *key, char out[MACRO_NAME_MAX + 1])
+{
+    char v[CONFIG_HTTPD_MAX_URI_LEN + 1];
+    out[0] = 0;
+    if (!query_param(req, key, v, sizeof(v)) || !v[0]) return true;
+    for (char *p = v; *p; p++) *p = tolower((unsigned char)*p);
+    if (!macro_name_valid(v)) return false;
+    strlcpy(out, v, MACRO_NAME_MAX + 1);
+    return true;
+}
+
 static int32_t query_int(httpd_req_t *req, const char *key, int32_t def, int32_t min, int32_t max)
 {
     char v[16];
@@ -90,6 +103,8 @@ static esp_err_t send_json(httpd_req_t *req, const char *status, const char *jso
 }
 
 static esp_err_t send_ok(httpd_req_t *req) { return send_json(req, "200 OK", "{\"ok\":true}"); }
+
+#define BAD_MACRO_NAME "macro name: a-z 0-9 _ - , max 15 characters"
 
 static esp_err_t send_error(httpd_req_t *req, const char *status, const char *err)
 {
@@ -205,8 +220,8 @@ static esp_err_t h_wake(httpd_req_t *req)
 
 static esp_err_t h_start(httpd_req_t *req)
 {
-    char err[96], macro[MACRO_NAME_MAX + 4] = "";
-    query_param(req, "macro", macro, sizeof(macro));
+    char err[96], macro[MACRO_NAME_MAX + 1];
+    if (!query_macro_name(req, "macro", macro)) return send_error(req, "400 Bad Request", BAD_MACRO_NAME);
     bool force = query_int(req, "force", 0, 0, 1);
     if (!remote_start(macro, force, err, sizeof(err))) return send_error(req, "409 Conflict", err);
     return send_json(req, "200 OK", "{\"ok\":true,\"waking\":true}");
@@ -284,7 +299,7 @@ static esp_err_t h_macro(httpd_req_t *req)
     char name[48];
     const char *prefix = strncmp(req->uri, "/api/macros/", 12) == 0 ? "/api/macros/" : "/macro/";
     if (!path_tail(req, prefix, name, sizeof(name)) || !macro_name_valid(name)) {
-        return send_error(req, "400 Bad Request", "macro name: a-z 0-9 _ - , max 15 characters");
+        return send_error(req, "400 Bad Request", BAD_MACRO_NAME);
     }
     if (req->method == HTTP_DELETE || (req->method == HTTP_POST && query_int(req, "delete", 0, 0, 1))) {
         char *m = macro_load(name);
@@ -351,13 +366,11 @@ static esp_err_t h_record_start(httpd_req_t *req)
 
 static esp_err_t h_record_stop(httpd_req_t *req)
 {
-    char name[32] = "";
-    query_param(req, "name", name, sizeof(name));
-    for (char *p = name; *p; p++) *p = tolower((unsigned char)*p);
+    char name[MACRO_NAME_MAX + 1];
+    if (!query_macro_name(req, "name", name)) return send_error(req, "400 Bad Request", BAD_MACRO_NAME);
     const char *rec = kb_record_stop();
     bool saved = false;
     if (name[0]) {
-        if (!macro_name_valid(name)) return send_error(req, "400 Bad Request", "macro name: a-z 0-9 _ - , max 15 characters");
         if (!rec[0]) return send_error(req, "400 Bad Request", "nothing recorded");
         saved = macro_save(name, rec);
         if (!saved) return send_error(req, "500 Internal Server Error", "could not save macro");
@@ -553,18 +566,21 @@ static esp_err_t h_restore(httpd_req_t *req)
     if (single) {
         const cJSON *nm = cJSON_GetObjectItemCaseSensitive(root, "name");
         const cJSON *sq = cJSON_GetObjectItemCaseSensitive(root, "sequence");
-        char name[MACRO_NAME_MAX + 4] = "";
-        if (!query_param(req, "name", name, sizeof(name)) && cJSON_IsString(nm)) strlcpy(name, nm->valuestring, sizeof(name));
+        char name[MACRO_NAME_MAX + 4] = "";     /* longer than allowed, so that a cut name stays invalid */
+        bool name_ok = query_macro_name(req, "name", name);
+        if (name_ok && !name[0] && cJSON_IsString(nm)) strlcpy(name, nm->valuestring, sizeof(name));
         for (char *p = name; *p; p++) *p = tolower((unsigned char)*p);
-        if (!macro_name_valid(name) || !cJSON_IsString(sq)) {
+        if (!name_ok || !macro_name_valid(name) || !cJSON_IsString(sq)) {
             cJSON_AddItemToArray(skipped, cJSON_CreateString("invalid macro name or sequence"));
         } else if (!kb_validate(sq->valuestring, err, sizeof(err))) {
             cJSON_AddItemToArray(skipped, cJSON_CreateString(err));
         } else if (macro_save(name, sq->valuestring)) {
             cJSON_AddItemToArray(imported, cJSON_CreateString(name));
+        } else {
+            cJSON_AddItemToArray(skipped, cJSON_CreateString("could not save (storage full?)"));
         }
     } else {
-        const cJSON *mac = cJSON_GetObjectItemCaseSensitive(root, "macros");
+        cJSON *mac = cJSON_GetObjectItemCaseSensitive(root, "macros");
         if (cJSON_IsObject(mac)) {
             if (replace) {
                 char names[512];
@@ -574,20 +590,30 @@ static esp_err_t h_restore(httpd_req_t *req)
                     if (!cJSON_GetObjectItemCaseSensitive(mac, n)) macro_delete(n);
                 }
             }
-            const cJSON *m;
-            cJSON_ArrayForEach(m, mac) {
-                char msg[128];
-                if (!macro_name_valid(m->string) || !cJSON_IsString(m)) {
-                    snprintf(msg, sizeof(msg), "%.20s: invalid name or value", m->string ? m->string : "?");
-                    cJSON_AddItemToArray(skipped, cJSON_CreateString(msg));
-                } else if (!kb_validate(m->valuestring, err, sizeof(err))) {
-                    snprintf(msg, sizeof(msg), "%s: %s", m->string, err);
-                    cJSON_AddItemToArray(skipped, cJSON_CreateString(msg));
-                } else if (macro_save(m->string, m->valuestring)) {
-                    cJSON_AddItemToArray(imported, cJSON_CreateString(m->string));
-                } else {
-                    snprintf(msg, sizeof(msg), "%s: could not save (storage full?)", m->string);
-                    cJSON_AddItemToArray(skipped, cJSON_CreateString(msg));
+            /* A macro that uses macro:<other> is only valid once <other> exists, and the file
+               can list them in any order: repeat until a pass imports nothing more. */
+            bool progress = true, last = false;
+            while (mac->child) {
+                last = !progress;
+                progress = false;
+                for (cJSON *m = mac->child, *next; m; m = next) {
+                    next = m->next;
+                    char msg[128];
+                    if (!macro_name_valid(m->string) || !cJSON_IsString(m)) {
+                        snprintf(msg, sizeof(msg), "%.20s: invalid name or value", m->string);
+                        cJSON_AddItemToArray(skipped, cJSON_CreateString(msg));
+                    } else if (!kb_validate(m->valuestring, err, sizeof(err))) {
+                        if (!last) continue;
+                        snprintf(msg, sizeof(msg), "%s: %s", m->string, err);
+                        cJSON_AddItemToArray(skipped, cJSON_CreateString(msg));
+                    } else if (macro_save(m->string, m->valuestring)) {
+                        cJSON_AddItemToArray(imported, cJSON_CreateString(m->string));
+                        progress = true;
+                    } else {
+                        snprintf(msg, sizeof(msg), "%s: could not save (storage full?)", m->string);
+                        cJSON_AddItemToArray(skipped, cJSON_CreateString(msg));
+                    }
+                    cJSON_Delete(cJSON_DetachItemViaPointer(mac, m));
                 }
             }
         }

@@ -58,6 +58,10 @@ button.b:active{transform:scale(.96)}button.b.sent{outline:2px solid var(--acc);
 #editor .top .primary{padding:9px 18px}
 #editor .top .rename{padding:4px;min-height:28px}
 #editor .top .flat{min-width:32px}
+/* name field shown (new macro, rename): buttons line up with the field, not with label + field */
+#editor .top:has(#mName:not([hidden])){align-items:flex-end;gap:8px}
+#editor .top #mName,#editor .top:has(#mName:not([hidden]))>button{height:42px}
+#editor .top #mName{display:block;margin-top:5px}
 #editor .sub{padding:14px 18px;border-bottom:1px solid var(--line)}
 #editor .toggle{display:flex;align-items:center;gap:10px;font-size:14px;margin:0;color:var(--text);cursor:pointer}
 #editor .toggle input{appearance:none;flex:none;margin:0;width:36px;height:21px;padding:2px;border-radius:12px;background:#41495a;border:none;cursor:pointer}
@@ -139,6 +143,7 @@ button.b:active{transform:scale(.96)}button.b.sent{outline:2px solid var(--acc);
 #editor .aux .sheet{padding:15px 0 0}
 #editor .aux .chk{font-size:14px;color:var(--text);font-weight:400}
 #editor .history{border-top:1px solid var(--line);padding:10px 15px}
+#editor .history:has(#edPrev[style*=none]):has(#edDel[style*=none]){display:none}
 #editor .hint{color:var(--sub)}
 #editor #recBox{border:1px solid #704750;border-radius:10px;margin:8px 0;padding:14px;background:#261e27}
 #editor #recBox .pad{margin:12px auto}
@@ -650,10 +655,11 @@ let st={},macros={},steps=[],editing=null;
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(t,bad){const e=$('#toast');e.textContent=t;e.style.borderColor=bad?'var(--bad)':'var(--line)';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500)}
 async function api(u,opt){const r=await fetch(u,opt);let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.ok===false)throw new Error(j.error||r.statusText);return j}
-let lastAction=0,expectRestart=0;
+let lastAction=0,expectRestart=0,restartNote='';
+function restarting(note){expectRestart=Date.now();restartNote=note}
 function flash(){const b=document.activeElement;if(b&&b.tagName=='BUTTON'){b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),900)}}
 async function act(u,body,label){flash();try{const j=await api(u,{method:'POST',body:body===undefined||body===''?'x':body});lastAction=Date.now();
- if(j.waking)expectRestart=Date.now();
+ if(j.waking)restarting('Device restarting to turn the console on…');else if(u==='/api/reboot')restarting('Device restarting…');
  const what=label||decodeURIComponent(u.split('/').pop());
  const msg=j.waking?'Turning the console on - '+what+' runs when it is ready':j.skipped?'Nothing to do - console is already jailbroken':'Sent: '+what;
  toast(msg);setAct('run',msg);schedule(300)}catch(e){toast(e.message,1);setAct('bad',e.message)}}
@@ -715,7 +721,7 @@ async function poll(){try{st=await api('/api/status');showAct();markRunning();
  $('#ip').textContent=st.wifi.ip;
  $('#ver').textContent='v'+st.version;
  $('#info').textContent=st.name+' '+st.version+' · IP '+st.wifi.ip+' · RSSI '+st.wifi.rssi+' dBm · host '+(k.host||'-')+' · up '+st.uptime_s+' s · heap '+st.free_heap;
-}catch(e){pill('#pStatus','bad','offline');$('#deviceState').textContent='Offline';if(Date.now()-expectRestart<30000)setAct('run','Device restarting to turn the console on...')}
+}catch(e){pill('#pStatus','bad','offline');$('#deviceState').textContent='Offline';if(Date.now()-expectRestart<30000)setAct('run',restartNote)}
  const busy=st.status&&st.status!='idle';schedule(busy||Date.now()-lastAction<30000?1000:2500)}
 poll();setTimeout(()=>loadMacros(),300);
 
@@ -1049,6 +1055,7 @@ async function shareMacro(n){try{const r=await fetch('/api/macros/'+n+'?export=1
  try{await navigator.clipboard.writeText(t);toast('Downloaded and copied to the clipboard')}catch(e){toast('Downloaded')}}catch(e){toast(e.message,1)}}
 async function importMacro(inp){const f=inp.files[0];inp.value='';if(!f)return;try{const t=await f.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error('not a JSON file')}
  let name=j.name||'';if(j.format=='ps5-remote-macro'){name=prompt('Save the macro as:',name);if(!name)return;name=name.trim().toLowerCase();
+  if(!/^[a-z0-9_-]{1,15}$/.test(name))throw new Error('Name: a-z 0-9 _ - , max 15');
   if(macros[name]!==undefined&&!confirm('A macro named "'+name+'" already exists. Replace it?'))return}
  const r=await api('/api/restore?mode=merge'+(j.format=='ps5-remote-macro'?'&name='+encodeURIComponent(name):''),{method:'POST',body:t});
  toast(r.macros_imported.length?'Imported: '+r.macros_imported.join(', '):'Nothing imported: '+(r.macros_skipped[0]||''),!r.macros_imported.length);loadMacros()}catch(e){toast(e.message,1)}}
@@ -1069,7 +1076,7 @@ async function restore(){const f=$('#rsFile').files[0];if(!f)return toast('Choos
   if(r.macros_skipped.length)parts.push('skipped: '+r.macros_skipped.join('; '));if(r.settings_errors.length)parts.push('setting errors: '+r.settings_errors.join('; '));
   $('#rsResult').textContent=parts.join(' · ');toast('Restored');loadMacros()}catch(e){toast(e.message,1)}}
 async function factoryReset(){if(prompt('Type RESET to delete all settings, macros and pairings')!=='RESET')return;
- try{await api('/api/factory-reset',{method:'POST',body:'confirm=RESET&keep_wifi='+($('#frWifi').checked?1:0)});expectRestart=Date.now();
+ try{await api('/api/factory-reset',{method:'POST',body:'confirm=RESET&keep_wifi='+($('#frWifi').checked?1:0)});restarting('Device restarting after the reset…');
   toast($('#frWifi').checked?'Reset - restarting':'Reset - join the PS5-Remote-XXXX Wi-Fi to set it up again')}catch(e){toast(e.message,1)}}
 
 
@@ -1128,9 +1135,9 @@ function logSave(){const a=document.createElement('a');a.href=URL.createObjectUR
 
 /* ---------------- device ---------------- */
 async function saveWifi(){const b=new URLSearchParams({ssid:$('#wSsid').value,password:$('#wPass').value}).toString();
- try{await api('/api/wifi',{method:'POST',body:b});toast('Saved, restarting…')}catch(e){toast(e.message,1)}}
+ try{await api('/api/wifi',{method:'POST',body:b});restarting('Device restarting…');toast('Saved, restarting…')}catch(e){toast(e.message,1)}}
 async function ota(){const f=$('#fw').files[0];if(!f)return toast('Choose firmware.bin',1);toast('Uploading…');$('#update').disabled=true;$('#fwProgress').hidden=false;$('#fwProgress').removeAttribute('value');
- try{await api('/api/ota',{method:'POST',body:f});toast('Updated, restarting…')}catch(e){toast(e.message,1)}finally{$('#update').disabled=false;$('#fwProgress').hidden=true}}
+ try{await api('/api/ota',{method:'POST',body:f});restarting('Device restarting with the new firmware…');toast('Updated, restarting…')}catch(e){toast(e.message,1)}finally{$('#update').disabled=false;$('#fwProgress').hidden=true}}
 </script>
 </body>
 </html>

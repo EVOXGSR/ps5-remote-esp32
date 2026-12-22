@@ -17,6 +17,10 @@ CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 CONFIG_HTTPD_MAX_URI_LEN=512
 
+# The web server alone can take 10 sockets (7 clients + 3 internal), which is the lwIP
+# default. MQTT, console discovery, ping and the port check need their own.
+CONFIG_LWIP_MAX_SOCKETS=16
+
 # Larger main task stack (settings / NVS work at boot)
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
 

@@ -67,7 +67,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > notes.md <<'EOF'
+          # section "## X.Y.Z - date" of the changelog, without its heading
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+          cat >> notes.md <<'EOF'
+          ---
+
           **First install (USB):** flash `ps5-remote-factory.bin` at offset `0x0`, e.g. with [web.esphome.io](https://web.esphome.io) ("Install" > choose file) or
           `esptool --chip esp32 write-flash 0x0 ps5-remote-factory.bin`.
           Then join the Wi-Fi `PS5-Remote-XXXX` and open http://192.168.4.1/ - see the README.
@@ -79,6 +83,10 @@ jobs:
           files="dist/ps5-remote-factory.bin dist/firmware.bin dist/SHA256SUMS.txt LICENSE THIRD_PARTY_LICENSES"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --clobber $files
+            # created in the web UI without a description: fill it in
+            if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+            fi
           else
             gh release create "$GITHUB_REF_NAME" --title "PS5 Remote ${GITHUB_REF_NAME#v}" --notes-file notes.md $files
           fi
